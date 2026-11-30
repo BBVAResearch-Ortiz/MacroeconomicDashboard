@@ -1,0 +1,39 @@
+name: Probe Türkiye Ministry of Trade access
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download bulletin page and Excel files
+        run: |
+          set -u
+          path='istatistikler/bakanlik-istatistikleri/dis-ticaret-istatistikleri/ekim-ayi-dis-ticaret-istatistikleri/ekim-ayi-dis-ticaret-istatistik-tablolari'
+          ok=0
+          for host in https://dabm.ticaret.gov.tr https://ticaret.gov.tr; do
+            echo "== $host"
+            if curl -sS -m 60 -A 'Mozilla/5.0' -o page.html -w 'page: HTTP %{http_code}, %{size_download} bytes, %{time_total}s\n' "$host/$path"; then
+              ok=1
+              break
+            fi
+          done
+          [ "$ok" = 1 ] || { echo '::error::Bulletin page not reachable from GitHub'; exit 1; }
+          failed=0
+          for n in 01 09 10 14 15; do
+            url=$(grep -oiE "href=\"https://ticaret\.gov\.tr/data/[a-f0-9]+/${n}_[^\"]+\.xlsx\"" page.html | head -1 | sed -E 's/^href="|"$//g')
+            if [ -z "$url" ]; then echo "::error::No link for file $n"; failed=1; continue; fi
+            encoded=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=":/"))' "$url")
+            if curl -sS -m 60 -A 'Mozilla/5.0' -o "$n.xlsx" -w "file $n: HTTP %{http_code}, %{size_download} bytes, %{time_total}s\n" "$encoded" \
+              && [ "$(head -c 2 "$n.xlsx")" = 'PK' ]; then
+              :
+            else
+              echo "::error::File $n failed"; failed=1
+            fi
+          done
+          exit "$failed"
