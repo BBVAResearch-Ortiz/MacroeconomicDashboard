@@ -167,17 +167,16 @@ a{color:var(--accent)}
 select#addSeries{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);max-width:420px;width:100%}
 .gcard h3{font-size:clamp(15px,1.4vw,18px)}
 .gcard h3,.gcard .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Spain overview pilot: simple editorial cards with compact attribution. */
-.overview-pilot h3{font:700 clamp(14px,1.3vw,17px)/1.22 Lato,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.overview-pilot .sub{font-size:12px}
-.overview-pilot .sub{white-space:normal;overflow:visible;text-overflow:clip}
-.overview-pilot .sub:not(:empty)::before{content:"("}.overview-pilot .sub:not(:empty)::after{content:")"}
-.overview-pilot.fig .src{margin-top:0;padding-top:0}
-.overview-pilot .figure-csv-footer{margin-top:0}
-.overview-gallery{align-items:stretch}
-.overview-pilot.fig{gap:6px;padding-bottom:14px}
-.overview-pilot .figure-csv-footer{margin-top:0}
-
-.grid3.overview-gallery{gap:4px}
+/* Editorial chart cards (overview and theme tabs): Lato one-line title, subtitle in parentheses, legend, compact attribution. */
+.editorial-card h3{font:700 clamp(14px,1.3vw,17px)/1.22 Lato,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.editorial-card .sub{font-size:12px;white-space:normal;overflow:visible;text-overflow:clip}
+.editorial-card .sub:not(:empty)::before{content:"("}.editorial-card .sub:not(:empty)::after{content:")"}
+.editorial-card.fig .src{margin-top:0;padding-top:0}
+.editorial-card .figure-csv-footer{margin-top:0}
+.editorial-card.fig{gap:6px;padding-bottom:14px}
+.editorial-card .series-chart-sources{display:none}
+.editorial-gallery{align-items:stretch}
+.grid.editorial-gallery,.grid3.editorial-gallery{gap:4px}
 .gread{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .gread .chart-reading-value{--reading-color:var(--s1)}
 .gread .reading-context{margin-top:2px;font-variant-numeric:tabular-nums}
@@ -1231,33 +1230,33 @@ const POL={sal_etcl:0,sal_ord:0,clab_etcl:0,sal_conv:0,cred_saldo:0,cred_dudosid
   viv_visados:1,viv_visados_yoy:1,viv_iniciadas:1,viv_terminadas:1,viv_protegida:1,viv_compraventas:1,viv_compraventas_yoy:1,viv_compr_reg:1,viv_compr_reg_yoy:1,viv_tasado:0,viv_tasado_yoy:0,viv_coste:-1,viv_credito:0,
   deuda:-1,deficit_4q:1,deficit_m:1,cc_pib:1,bys_pib:1,tur_ing_12m:1,bono_es:-1,bono_de:0,prima:-1,bce_dfr:0,euribor12:0,tipo_viv:-1,credito_osr:0,depositos_osr:0};
 const useBars=(id,s)=>s.freq==='Q'&&!['paro_epa','deuda','ocup_epa'].includes(id);
-function ovCard(id,i,attr,extra){ const s=S()[id]; if(!s) return ''; const Lx=latest(id), pol=POL[id]??0;
-  const gdp=isGDP(id), Q=gdp?latest('pib_qoq'):null;
-  const detail=s.label.match(/\s*\((media mensual|suma 4 trimestres|12 meses)\)\s*$/i);
-  const title=gdp?'PIB':detail?s.label.slice(0,detail.index):s.label;
-  const baseSub=gdp?'Variación trimestral (barras) e interanual (línea), % · CVEC':extra?autoSub(s)+' · '+(isEN()?'headline and core':'general y subyacente'):autoSub(s);
+/* Editorial card titles: a trailing "(media mensual)", "(suma 4 trimestres)" or "(12 meses)" moves from the title to the subtitle. */
+function cardTitle(label,baseSub){
+  const detail=label.match(/\s*\((media mensual|suma 4 trimestres|12 meses)\)\s*$/i);
+  if(!detail) return {title:label,sub:baseSub};
   const detailEN={'media mensual':'monthly average','suma 4 trimestres':'sum of 4 quarters','12 meses':'12 months'};
-  const sub=detail?(isEN()?detailEN[detail[1].toLowerCase()]:detail[1])+' · '+baseSub:baseSub;
-  const reading=chartReading(id,Lx[1],false);
-  if(gdp) reading.unit=isEN()?'% y/y':'% a/a';
-  const quarter=gdp?`${fmtN(Q[1],1)} ${isEN()?'% q/q':'% t/t'} · `:'';
-  const date=`<time datetime="${esc(Lx[0])}">${esc(fmtDate(Lx[0],s.freq))}</time>${Lx[2]?(isEN()?' · flash':' · avance'):''}`;
-  const lg=gdp?legendHTML([{name:'PIB t/t',color:'--qbar'},{name:'PIB a/a',color:'--s1'}],[{name:'PIB t/t',color:'--qbar'}]):extra?legendHTML([{name:s.label,color:'--s1'},{name:S()[extra].label,color:'--s2'}]):IS_TURKEY?'':legendHTML([{name:s.label,color:'--s1'}],useBars(id,s)?[{name:s.label,color:'--s1'}]:[],true);
-  return `<figure class="fig gcard${IS_TURKEY?'':' overview-pilot'}" style="margin:0"><div><h3 title="${esc(title)}">${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
-    ${IS_TURKEY?`<div class="gread"><div><strong class="chart-reading-value">${chartReadingMarkup(reading)}</strong><div class="reading-context">${quarter}${date}</div></div>${chg(id,pol)}</div>`:''}${lg}
+  return {title:label.slice(0,detail.index),sub:(isEN()?detailEN[detail[1].toLowerCase()]:detail[1])+(baseSub?' · '+baseSub:'')};
+}
+function ovCard(id,i,attr,extra){ const s=S()[id]; if(!s) return '';
+  const gdp=isGDP(id);
+  const baseSub=gdp?'Variación trimestral (barras) e interanual (línea), % · CVEC':extra?autoSub(s)+' · '+(isEN()?'headline and core':'general y subyacente'):autoSub(s);
+  const {title,sub}=gdp?{title:'PIB',sub:baseSub}:cardTitle(s.label,baseSub);
+  const lg=gdp?legendHTML([{name:'PIB t/t',color:'--qbar'},{name:'PIB a/a',color:'--s1'}],[{name:'PIB t/t',color:'--qbar'}]):extra?legendHTML([{name:s.label,color:'--s1'},{name:S()[extra].label,color:'--s2'}]):legendHTML([{name:s.label,color:'--s1'}],useBars(id,s)?[{name:s.label,color:'--s1'}]:[],true);
+  return `<figure class="fig gcard editorial-card" style="margin:0"><div><h3 title="${esc(title)}">${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
+    ${lg}
     <div class="chart" ${attr}="${i}"></div>
     <figcaption class="src">Fuente: ${srcLine([id].concat(gdp?['pib_qoq']:extra?[extra]:[]))}</figcaption></figure>`; }
 function ovDraw(h,id,extra){ const s=S()[id]; let cfg;
   if(isGDP(id)) cfg={bars:[{id:'pib_qoq',name:'PIB t/t',color:'--qbar'}],lines:[{id,name:'PIB a/a',color:'--s1'}],aria:'PIB',height:200,zero:true};
   else { const lines=[{id,name:s.label,color:'--s1'}]; if(extra) lines.push({id:extra,name:S()[extra].label,color:'--s2'});
     cfg={lines,aria:s.label,height:200}; if(useBars(id,s)&&!extra){ cfg.bars=lines; cfg.lines=[]; } }
-  if(!IS_TURKEY) cfg.hideSourceDetails=true;
+  cfg.hideSourceDetails=true;
   drawChart(h,cfg); }
 function viewResumen(){
   useRangeCoverage(GALLERY.flatMap(([id,,,extra])=>[S()[id],S()[extra]]));
   const summary=summaryTable();
   panel.innerHTML=`<div class="sechead"><div><p class="kicker">Datos a ${esc(DATA.meta.refreshed.slice(0,10))}</p><h2>Resumen</h2></div>${rangeCtl()}</div>
-   <div class="grid3 overview-gallery">${GALLERY.map(([id,pol,tab,extra],i)=>ovCard(id,i,'data-g',isGDP(id)?null:extra)).join('')}</div>
+   <div class="grid3 editorial-gallery">${GALLERY.map(([id,pol,tab,extra],i)=>ovCard(id,i,'data-g',isGDP(id)?null:extra)).join('')}</div>
    <div style="margin-top:28px">${tblBlock('Cuadro de indicadores','Últimos 3 años, 4 trimestres y 3 meses · anual y trimestral: media del periodo o crecimiento de la media, según el indicador',summary.html,SRC_ALL)}</div>`;
   bindFigureCsv(panel.querySelector('.tblfig'),()=>downloadCsv('cuadro-de-indicadores',summary.csv));
   bindRange();
@@ -1267,7 +1266,7 @@ function viewResumen(){
 function viewTurkeyOverview(){
   const ids=[...turkeyCashIds(),...turkeyBankIds()].filter(id=>S()[id]);
   useRangeCoverage(ids.map(id=>S()[id]));
-  panel.innerHTML=`<div class="sechead"><h2>Resumen</h2>${rangeCtl()}</div><div class="grid3">${ids.map((id,i)=>ovCard(id,i,'data-g')).join('')}</div>`;
+  panel.innerHTML=`<div class="sechead"><h2>Resumen</h2>${rangeCtl()}</div><div class="grid3 editorial-gallery">${ids.map((id,i)=>ovCard(id,i,'data-g')).join('')}</div>`;
   bindRange();
   const draw=()=>ids.forEach((id,i)=>ovDraw(panel.querySelector(`.chart[data-g="${i}"]`),id));
   draw(); observe(draw);
@@ -1285,8 +1284,8 @@ function themeFigures(key,items){
   const comparisons=(FIGS[key]||[]).filter(figure=>figureIds(figure).every(id=>ids.has(id)));
   const covered=new Set(comparisons.flatMap(figureIds));
   return [...comparisons,...items.filter(({id})=>!covered.has(id)).map(({id})=>{
-    const s=S()[id], line={id,name:s.label,color:'--s1'};
-    return {t:s.label,sub:autoSub(s),lines:[line]};
+    const s=S()[id], line={id,name:s.label,color:'--s1'}, {title,sub}=cardTitle(s.label,autoSub(s));
+    return {t:title,sub,lines:[line]};
   })];
 }
 function viewBlock(key){
@@ -1309,8 +1308,8 @@ function viewBlock(key){
       ${esc(branch.path.length?branch.path.map(L10).join(' · '):L10(group.label))} (${branch.items.length})</option>`).join('')}</select></div>`:'';
   const figures=themeFigures(key,active.items);
   const start=cutoff();
-  panel.innerHTML=heading+selector+`<div class="grid">${figures.map((f,i)=>`
-    <figure class="fig ${f.wide?'wide':''}" style="margin:0"><div><h3>${esc(f.t)}</h3><div class="sub">${esc(f.sub)}</div></div>
+  panel.innerHTML=heading+selector+`<div class="grid editorial-gallery">${figures.map((f,i)=>`
+    <figure class="fig editorial-card${f.wide?' wide':''}" style="margin:0"><div><h3 title="${esc(f.t)}">${esc(f.t)}</h3><div class="sub" title="${esc(f.sub)}">${esc(f.sub)}</div></div>
     <div class="lg" data-i="${i}"></div><div class="chart" data-i="${i}"></div>
     <figcaption class="src">Fuente: ${srcLine(figureIds(f))}</figcaption></figure>`).join('')}</div>`;
   bindRange();
@@ -1320,9 +1319,9 @@ function viewBlock(key){
     document.getElementById('theme-subgroup')?.focus({preventScroll:true});
   });
   const draw=()=>figures.forEach((f,i)=>{ const host=panel.querySelector(`.chart[data-i="${i}"]`), lg=panel.querySelector(`.lg[data-i="${i}"]`); if(!host) return;
-    if(f.overlay){ const it=drawYearOverlay(host,f.overlay,start); lg.innerHTML=legendHTML(it); return; }
-    const items=[...(f.bars||[]),...(f.lines||[])]; lg.innerHTML=legendHTML(items,f.bars||[]);
-    drawChart(host,{...f,aria:f.t,start}); });
+    if(f.overlay){ const it=drawYearOverlay(host,f.overlay,start); lg.innerHTML=legendHTML(it,undefined,true); return; }
+    const items=[...(f.bars||[]),...(f.lines||[])]; lg.innerHTML=legendHTML(items,f.bars||[],true);
+    drawChart(host,{...f,aria:f.t,start,hideSourceDetails:true}); });
   draw(); observe(draw);
 }
 let ro=null, roT=null;

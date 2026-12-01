@@ -491,6 +491,27 @@ class DashboardBrowserTests(unittest.TestCase):
                 && node.title === node.textContent;
         })'''))
 
+    def test_chart_galleries_use_the_editorial_card_design(self):
+        for country, tab in (
+            ('espana', 'actividad'),
+            ('turquia', 'resumen'),
+            ('turquia', 'financiero'),
+            ('usa', 'actividad'),
+        ):
+            with self.subTest(country=country, tab=tab):
+                page = self.start_page()
+                page.goto(f'{ORIGIN}/{country}.html?lang=es#{tab}')
+                expect(page.locator('#panel .chart svg').first).to_be_visible()
+                card = page.locator('#panel figure.editorial-card').first
+                expect(card.locator('.gread')).to_have_count(0)
+                expect(card.locator('.legend')).to_be_visible()
+                expect(card.locator('figcaption.src')).to_be_visible()
+                expect(page.locator('#panel .editorial-card .series-chart-sources:visible')).to_have_count(0)
+                title = card.locator('h3')
+                expect(title).to_have_css('white-space', 'nowrap')
+                self.assertEqual(title.get_attribute('title'), title.text_content())
+                self.assertEqual(card.locator('.sub').evaluate('s => getComputedStyle(s, "::before").content + getComputedStyle(s, "::after").content'), '"("")"')
+
     def test_ipi_csv_keeps_the_source_for_the_selected_series(self):
         page = self.start_page()
         page.goto(f'{ORIGIN}/espana.html?lang=en#explorador')
