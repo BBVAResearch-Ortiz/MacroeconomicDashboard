@@ -2,7 +2,7 @@
 <html lang="es" data-monitor="turkey"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>BBVA Research Monitor Macro Turquía</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Lato:wght@400;700&display=swap">
 <style>
 /* Layout: masthead band → control row (tabs + data status) → per-section grid of chart figures, 2 columns on wide screens, 1 on phones.
    Palette and type follow the BBVA Research explorer (Electric Blue / Serene Blue / Midnight; Source Serif 4 + IBM Plex). */
@@ -167,6 +167,17 @@ a{color:var(--accent)}
 select#addSeries{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);max-width:420px;width:100%}
 .gcard h3{font-size:clamp(15px,1.4vw,18px)}
 .gcard h3,.gcard .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Spain overview pilot: simple editorial cards with compact attribution. */
+.overview-pilot h3{font:700 clamp(14px,1.3vw,17px)/1.22 Lato,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.overview-pilot .sub{font-size:12px}
+.overview-pilot .sub{white-space:normal;overflow:visible;text-overflow:clip}
+.overview-pilot .sub:not(:empty)::before{content:"("}.overview-pilot .sub:not(:empty)::after{content:")"}
+.overview-pilot.fig .src{margin-top:0;padding-top:0}
+.overview-pilot .figure-csv-footer{margin-top:0}
+.overview-gallery{align-items:stretch}
+.overview-pilot.fig{gap:6px;padding-bottom:14px}
+.overview-pilot .figure-csv-footer{margin-top:0}
+
+.grid3.overview-gallery{gap:4px}
 .gread{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .gread .chart-reading-value{--reading-color:var(--s1)}
 .gread .reading-context{margin-top:2px;font-variant-numeric:tabular-nums}
@@ -819,7 +830,7 @@ function drawChart(host, cfg){
   const interactive=cfg.featured||cfg.hoverOnly;
   const all = [...(cfg.bars||[]), ...(cfg.lines||[]), ...(cfg.rlines||[]).map(s=>({...s,right:true}))].map(s=>({...s,data:(S()[s.id]?.data||[]).filter(([day,value])=>Number.isFinite(value)&&ts(day)>=start&&ts(day)<=end)}));
   if(cfg.seriesOrder) all.sort((a,b)=>cfg.seriesOrder.indexOf(a.id)-cfg.seriesOrder.indexOf(b.id));
-  if(!cfg.featured) bindChartSources(host,all.map(({id})=>S()[id]));
+  if(!cfg.featured&&!cfg.hideSourceDetails) bindChartSources(host,all.map(({id})=>S()[id]));
   if(cfg.csv!==false&&all.length) bindSeriesCsv(host,cfg.csvName||all[0].id,all.map(({id,data})=>({...S()[id],data})));
   const pts = all.flatMap(s=>s.data);
   if(!pts.length){ host.innerHTML='<p class="note">Sin datos en este periodo.</p>'; return; }
@@ -1222,27 +1233,31 @@ const POL={sal_etcl:0,sal_ord:0,clab_etcl:0,sal_conv:0,cred_saldo:0,cred_dudosid
 const useBars=(id,s)=>s.freq==='Q'&&!['paro_epa','deuda','ocup_epa'].includes(id);
 function ovCard(id,i,attr,extra){ const s=S()[id]; if(!s) return ''; const Lx=latest(id), pol=POL[id]??0;
   const gdp=isGDP(id), Q=gdp?latest('pib_qoq'):null;
-  const title=gdp?'PIB':s.label;
-  const sub=gdp?'Variación trimestral (barras) e interanual (línea), % · CVEC':extra?autoSub(s)+' · '+(isEN()?'headline and core':'general y subyacente'):autoSub(s);
+  const detail=s.label.match(/\s*\((media mensual|suma 4 trimestres|12 meses)\)\s*$/i);
+  const title=gdp?'PIB':detail?s.label.slice(0,detail.index):s.label;
+  const baseSub=gdp?'Variación trimestral (barras) e interanual (línea), % · CVEC':extra?autoSub(s)+' · '+(isEN()?'headline and core':'general y subyacente'):autoSub(s);
+  const detailEN={'media mensual':'monthly average','suma 4 trimestres':'sum of 4 quarters','12 meses':'12 months'};
+  const sub=detail?(isEN()?detailEN[detail[1].toLowerCase()]:detail[1])+' · '+baseSub:baseSub;
   const reading=chartReading(id,Lx[1],false);
   if(gdp) reading.unit=isEN()?'% y/y':'% a/a';
   const quarter=gdp?`${fmtN(Q[1],1)} ${isEN()?'% q/q':'% t/t'} · `:'';
   const date=`<time datetime="${esc(Lx[0])}">${esc(fmtDate(Lx[0],s.freq))}</time>${Lx[2]?(isEN()?' · flash':' · avance'):''}`;
-  const lg=gdp?legendHTML([{name:'PIB t/t',color:'--qbar'},{name:'PIB a/a',color:'--s1'}],[{name:'PIB t/t',color:'--qbar'}]):extra?legendHTML([{name:s.label,color:'--s1'},{name:S()[extra].label,color:'--s2'}]):'';
-  return `<figure class="fig gcard" style="margin:0"><div><h3 title="${esc(title)}">${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
-    <div class="gread"><div><strong class="chart-reading-value">${chartReadingMarkup(reading)}</strong><div class="reading-context">${quarter}${date}</div></div>${chg(id,pol)}</div>${lg}
+  const lg=gdp?legendHTML([{name:'PIB t/t',color:'--qbar'},{name:'PIB a/a',color:'--s1'}],[{name:'PIB t/t',color:'--qbar'}]):extra?legendHTML([{name:s.label,color:'--s1'},{name:S()[extra].label,color:'--s2'}]):IS_TURKEY?'':legendHTML([{name:s.label,color:'--s1'}],useBars(id,s)?[{name:s.label,color:'--s1'}]:[],true);
+  return `<figure class="fig gcard${IS_TURKEY?'':' overview-pilot'}" style="margin:0"><div><h3 title="${esc(title)}">${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
+    ${IS_TURKEY?`<div class="gread"><div><strong class="chart-reading-value">${chartReadingMarkup(reading)}</strong><div class="reading-context">${quarter}${date}</div></div>${chg(id,pol)}</div>`:''}${lg}
     <div class="chart" ${attr}="${i}"></div>
     <figcaption class="src">Fuente: ${srcLine([id].concat(gdp?['pib_qoq']:extra?[extra]:[]))}</figcaption></figure>`; }
 function ovDraw(h,id,extra){ const s=S()[id]; let cfg;
   if(isGDP(id)) cfg={bars:[{id:'pib_qoq',name:'PIB t/t',color:'--qbar'}],lines:[{id,name:'PIB a/a',color:'--s1'}],aria:'PIB',height:200,zero:true};
   else { const lines=[{id,name:s.label,color:'--s1'}]; if(extra) lines.push({id:extra,name:S()[extra].label,color:'--s2'});
     cfg={lines,aria:s.label,height:200}; if(useBars(id,s)&&!extra){ cfg.bars=lines; cfg.lines=[]; } }
+  if(!IS_TURKEY) cfg.hideSourceDetails=true;
   drawChart(h,cfg); }
 function viewResumen(){
   useRangeCoverage(GALLERY.flatMap(([id,,,extra])=>[S()[id],S()[extra]]));
   const summary=summaryTable();
   panel.innerHTML=`<div class="sechead"><div><p class="kicker">Datos a ${esc(DATA.meta.refreshed.slice(0,10))}</p><h2>Resumen</h2></div>${rangeCtl()}</div>
-   <div class="grid3">${GALLERY.map(([id,pol,tab,extra],i)=>ovCard(id,i,'data-g',isGDP(id)?null:extra)).join('')}</div>
+   <div class="grid3 overview-gallery">${GALLERY.map(([id,pol,tab,extra],i)=>ovCard(id,i,'data-g',isGDP(id)?null:extra)).join('')}</div>
    <div style="margin-top:28px">${tblBlock('Cuadro de indicadores','Últimos 3 años, 4 trimestres y 3 meses · anual y trimestral: media del periodo o crecimiento de la media, según el indicador',summary.html,SRC_ALL)}</div>`;
   bindFigureCsv(panel.querySelector('.tblfig'),()=>downloadCsv('cuadro-de-indicadores',summary.csv));
   bindRange();
