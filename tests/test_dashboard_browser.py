@@ -435,10 +435,9 @@ class DashboardBrowserTests(unittest.TestCase):
         page = self.start_page(viewport={'width': 1180, 'height': 900})
         page.goto(f'{ORIGIN}/espana.html?lang=en')
         card = page.locator('.gcard').first
-        reading = card.locator('.chart-reading-value')
-        expect(reading).to_be_visible()
-        expect(reading.locator('small')).to_have_text('% y/y')
-        expect(card.locator('.reading-context time')).to_have_attribute('datetime', re.compile(r'^\d{4}-\d{2}-\d{2}$'))
+        expect(card.locator('.gread')).to_have_count(0)
+        expect(card.locator('.legend')).to_be_visible()
+        expect(card.locator('figcaption.src')).to_be_visible()
         page.locator('#tab-explorador').click()
         self.assert_blackboard(page, 'en')
         figure = page.locator('.board-figure')
@@ -484,7 +483,7 @@ class DashboardBrowserTests(unittest.TestCase):
     def test_overview_card_headings_stay_on_one_line(self):
         page = self.start_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
         page.goto(f'{ORIGIN}/espana.html?lang=en')
-        headings = page.locator('.gcard :is(h3,.sub)')
+        headings = page.locator('.gcard h3')
         expect(headings.first).to_be_visible()
         self.assertTrue(headings.evaluate_all('''nodes => nodes.length > 0 && nodes.every(node => {
             const style = getComputedStyle(node);
