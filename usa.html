@@ -349,7 +349,7 @@ footer .wrap{padding-block:0 32px}
 @media(max-width:600px){.datactl{align-items:flex-start}.status{text-align:left}.kpi .val{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<style>.bbmultiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.bbmini{min-width:0}.bbmini-chart{width:100%}.bbheat-scroll{overflow:auto;max-width:100%}.bbheat{border-collapse:separate;border-spacing:2px;font-size:11px}.bbheat th{white-space:nowrap;padding:5px;text-align:left}.bbheat th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;max-width:200px;overflow:hidden;text-overflow:ellipsis}.bbheat td{min-width:34px;height:28px}.bbheat .bbmissing{background:#d5dee8}@media(max-width:700px){.bbmultiples{grid-template-columns:1fr}}.bigheat-layout{display:block}.bigheat-layout>.bbside{display:none}.bigmap-scroll{max-width:100%;overflow-x:auto}.bigmap{border-collapse:collapse;table-layout:fixed;width:max(100%,1098px);font-size:12px;color:var(--ink)}.bigmap col.bigmap-label{width:240px}.bigmap col.bigmap-value{width:66px}.bigmap th,.bigmap td{box-sizing:border-box;border:1px solid #fff;padding:5px 6px;line-height:1.2}.bigmap thead th{background:#001391;color:#fff;text-align:center;font-weight:600;font-size:11px;white-space:normal}.bigmap .bigmap-section{background:#001391;color:#fff;text-align:left;font-weight:700}.bigmap .bigmap-label-cell{text-align:left;white-space:normal;overflow-wrap:anywhere}.bigmap td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.bigmap .bigmissing{background:#e6e8ec;color:#7d8aa0}.bigmap td.bigmap-week-start,.bigmap th.bigmap-week-start{border-left:3px solid white}.bigmap col.bigmap-gap{width:12px}.bigmap th.bigmap-spacer,.bigmap td.bigmap-spacer{background:#fff!important;border:0;padding:0}</style><style>
+<style>.bbmultiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.bbmini{min-width:0}.bbmini-chart{width:100%}.bbheat-scroll{overflow:auto;max-width:100%}.bbheat{border-collapse:separate;border-spacing:2px;font-size:11px}.bbheat th{white-space:nowrap;padding:5px;text-align:left}.bbheat th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;max-width:200px;overflow:hidden;text-overflow:ellipsis}.bbheat td{min-width:0;height:28px;border-right:1px solid #fff;box-sizing:border-box}.bbheat{font-size:11px;border-spacing:.5px}.bbheat thead tr:nth-child(2) th:first-child{position:static;max-width:none;overflow:visible}.bbheat thead th.heat-period{font-size:8px}.bbheat td.heat-year-start{border-left:1.5px solid var(--surface)}.bbheat th.heat-series{width:clamp(150px,17vw,200px);min-width:150px}.bbheat th.heat-year{position:static;max-width:none;overflow:visible;text-align:center;background:#17375d;color:#fff;border:1px solid #fff;box-sizing:border-box}.bbheat th.heat-period{padding:5px 0;text-align:center;font-size:10px}.bbheat tbody th:first-child{width:clamp(150px,17vw,200px);min-width:150px}.bbheat .bbmissing{background:#fff}@media(max-width:700px){.bbmultiples{grid-template-columns:1fr}}.bigheat-layout{display:block}.bigheat-layout>.bbside{display:none}.bigmap-scroll{max-width:100%;overflow-x:auto}.bigmap{border-collapse:collapse;table-layout:fixed;width:max(100%,1098px);font-size:12px;color:var(--ink)}.bigmap col.bigmap-label{width:240px}.bigmap col.bigmap-value{width:66px}.bigmap th,.bigmap td{box-sizing:border-box;border:1px solid #fff;padding:5px 6px;line-height:1.2}.bigmap thead th{background:#001391;color:#fff;text-align:center;font-weight:600;font-size:11px;white-space:normal}.bigmap .bigmap-section{background:#001391;color:#fff;text-align:left;font-weight:700}.bigmap .bigmap-label-cell{text-align:left;white-space:normal;overflow-wrap:anywhere}.bigmap td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.bigmap .bigmissing{background:#e6e8ec;color:#7d8aa0}.bigmap td.bigmap-week-start,.bigmap th.bigmap-week-start{border-left:3px solid white}.bigmap col.bigmap-gap{width:12px}.bigmap th.bigmap-spacer,.bigmap td.bigmap-spacer{background:#fff!important;border:0;padding:0}</style><style>
 .usa-models{padding-block:28px 64px}
 .usa-models .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:8px}
 .usa-models .card{border:1px solid var(--rule);background:#f7f8f8;padding:26px;min-width:0}
@@ -805,7 +805,9 @@ function effectiveCustomRange(coverage,saved=customRange){
   const end=validDay(saved.end)&&saved.end<last?saved.end:last;
   return start<=end&&hasRangeObservations(coverage,start,end)?{start,end}:{start:first,end:last};
 }
-function cutoff(anchor=rangeCoverage?.last?ts(rangeCoverage.last):lastDateAll(),range=state.range){
+function heatRangeActive(){return state.tab==='explorador'&&bb.mode==='heat';}
+function heatSelectedRange(){return ['1a','3a','4a'].includes(bb.heatRange)?bb.heatRange:'4a';}
+function cutoff(anchor=rangeCoverage?.last?ts(rangeCoverage.last):lastDateAll(),range=heatRangeActive()?heatSelectedRange():state.range){
   if(range==='custom'){
     const start=rangeCoverage?.custom.start;
     return start?ts(start):0;
@@ -817,7 +819,7 @@ function cutoff(anchor=rangeCoverage?.last?ts(rangeCoverage.last):lastDateAll(),
   return Date.UTC(year,month,Math.min(date.getUTCDate(),daysInMonth));
 }
 function upperCutoff(){
-  const end=state.range==='custom'?rangeCoverage?.custom.end:null;
+  const end=!heatRangeActive()&&state.range==='custom'?rangeCoverage?.custom.end:null;
   return ts(end||rangeCoverage?.today||todayInMadrid());
 }
 function lastDateAll(){ let m=0; for(const k in S()){ const d=S()[k].data; if(d.length) m=Math.max(m,ts(d[d.length-1][0])); } return m; }
@@ -1151,12 +1153,12 @@ const KPIS=[['pib_yoy',1,'actividad'],['pib_qoq',1,'actividad'],['paro_epa',-1,'
 
 /* -------------------------------------------------------------- views */
 const panel=document.getElementById('panel');
-function rangeButtons(selected,attribute,compact=false){
+function rangeButtons(selected,attribute,compact=false,choices=RANGES){
   const en=isEN();
   if(IS_USA) compact=true;
   const names={todo:en?'All':'Todo','6m':en?'6 months':'6 meses',
-    '1a':en?'1 year':'1 año','4a':en?'4 years':'4 años'};
-  return `<div class="seg" role="group" aria-label="${en?'Period':'Periodo'}">${RANGES.map(r=>{
+    '1a':en?'1 year':'1 año','3a':en?'3 years':'3 años','4a':en?'4 years':'4 años'};
+  return `<div class="seg" role="group" aria-label="${en?'Period':'Periodo'}">${choices.map(r=>{
     const label=compact&&r!=='todo'?(en?r.replace('a','y'):r):names[r];
     return `<button type="button" ${attribute}="${r}" aria-label="${names[r]}" aria-pressed="${selected===r}">${label}</button>`;
   }).join('')}</div>`;
@@ -1176,7 +1178,8 @@ function rangeControl(selected,attribute,compact=false){
     <p role="alert"></p></form></details></div></div>`;
 }
 const rangeCtl=()=>rangeControl(state.range,'data-r');
-const chartRangeCtl=()=>rangeControl(state.range,'data-r',true);
+const heatRangeCtl=()=>`<div class="chart-range"><div class="period-controls">${rangeButtons(heatSelectedRange(),'data-heat-range',true,['4a','3a','1a'])}</div></div>`;
+const chartRangeCtl=()=>heatRangeActive()?heatRangeCtl():rangeControl(state.range,'data-r',true);
 function bindPeriodControls(attribute,apply){
   panel.querySelectorAll(`[${attribute}]`).forEach(button=>button.addEventListener('click',()=>{
     const range=button.getAttribute(attribute);
@@ -1212,6 +1215,7 @@ function bindPeriodControls(attribute,apply){
   });
 }
 function bindRange(){
+  if(heatRangeActive()) bindPeriodControls('data-heat-range',range=>{bb.heatRange=range;saveBB();render();});
   bindPeriodControls('data-r',range=>{
     state.range=range;
     try{localStorage.setItem('mme-range',range)}catch(e){}
@@ -2293,7 +2297,7 @@ function bbFigHeadBase(ids){ if(!ids.length) return bb.picks.length?
   if(bb.mode==='scatter'){ if(ids.length<2) return {t:esc(boardSeriesName(ids[0])),sub:'Dispersión: elige una segunda serie para el eje Y'};
     return {t:BOARD_COUNTRY?esc(boardJoinNames(ids.slice(0,2).map(boardSeriesName))):`${esc(boardSeriesName(ids[1]))} frente a ${esc(boardSeriesName(ids[0]))}`,
       sub:esc(`X: ${unitLabel(S()[ids[0]].unit)} · Y: ${unitLabel(S()[ids[1]].unit)} · ${isEN()?'Full history':'Historia completa'}`)}; }
-  if(bb.mode==='heat') return {t:'Mapa de calor',sub:'Valores estandarizados por serie en el periodo seleccionado; las series de mayor frecuencia se promedian. Gris: sin datos.'};
+  if(bb.mode==='heat') return {t:'Mapa de calor',sub:'Valores estandarizados por serie en el periodo seleccionado; las series de mayor frecuencia se promedian. Blanco: sin datos.'};
   if(bb.mode==='bands') return {t:'Confidence Bands',sub:''};
   if(bb.mode==='multiples') return {t:isEN()?'Chart gallery':'Galería Gráfica',sub:isEN()?'Compare the selected series over the same period. Each chart has its own vertical scale.':'Compara las series seleccionadas en el mismo periodo. Cada gráfico tiene su propia escala vertical.'};
   const modeTxt={lines:'Líneas',dual:'Dos ejes',bars:'Barras',stack:'Barras apiladas'}[bb.mode];
@@ -2536,8 +2540,11 @@ function drawHeatBoard(host,ids,start){
   bindSeriesCsv(host,'blackboard',rows.map(r=>({...r.src,freq,unit:'σ',calculated:true,transform:isEN()?'Standardized for heat map':'Estandarizado para mapa de calor',data:r.d.map(([day,value])=>[day,standardize(r,value)])})));
   const dates=[...new Set(rows.flatMap(r=>r.d.map(o=>o[0])))].sort();
   if(!dates.length){host.innerHTML='<p class="note">Sin datos en este periodo.</p>';return;}
-  const cell=(r,date)=>{if(!r.map.has(date))return '<td class="bbmissing" title="Sin datos"></td>';const v=r.map.get(date),z=standardize(r,v),a=Math.min(1,Math.abs(z)/2),color=z>=0?`rgba(31,63,209,${0.12+0.78*a})`:`rgba(216,115,42,${0.12+0.78*a})`,txt=`${r.src.label} · ${date} · ${v.toLocaleString('es-ES',{maximumFractionDigits:2})} ${r.src.unit} · z=${z.toFixed(2)}`;return `<td style="background:${color}" title="${esc(txt)}" aria-label="${esc(txt)}"></td>`;};
-  host.innerHTML=`<p class="note">${freq==='Q'?'Trimestral':'Mensual'}${rows.some(r=>freq==='M'&&r.src.freq==='Q')?' (las series trimestrales repiten el valor del trimestre en sus tres meses)':''} · azul: sobre la media · naranja: bajo la media · intensidad: distancia a la media (σ) · gris: sin datos</p><div class="bbheat-scroll"><table class="bbheat"><thead><tr><th>Serie</th>${dates.map(d=>`<th title="${d}">${freq==='Q'?d.slice(0,4)+' T'+(Math.floor((+d.slice(5,7)-1)/3)+1):d.slice(0,7)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><th title="${esc(r.src.label)}">${esc(r.src.label)}</th>${dates.map(d=>cell(r,d)).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${ids.some(id=>S()[id].freq==='W')?(isEN()?'Weekly averages require at least 3 observations per month or 10 per quarter. ':'Los promedios semanales requieren al menos 3 observaciones por mes o 10 por trimestre. '):''}Los datos diarios se promedian por mes o trimestre y los mensuales por trimestre; se requieren 15 días por mes, 40 por trimestre o los tres meses. La media y desviación típica se calculan por serie en el periodo visible; una serie constante tiene z = 0.</p>`;
+  const yearGroups=[]; dates.forEach(d=>{const y=d.slice(0,4),last=yearGroups[yearGroups.length-1];if(last&&last[0]===y)last[1]++;else yearGroups.push([y,1]);});
+  const heatType=src=>{const label=String(src.label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const unit=String(src.unit||'').toLowerCase();const tr=String(src.transform||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const rate=['mom','qoq','yoy'].includes(bb.tr)||/%|percent|porcentaje/.test(unit)||/year.on.year|interanual|variacion|variation|growth|crecimiento|percent change|cambio|yoy|qoq|a\/a|t\/t/.test(label+' '+tr);if(/inflation|inflacion|breakeven/.test(label))return 'inflation';if(rate&&/cpi|ipc|ppi|pce price|price index|indice de precios|deflator|deflactor|import prices|precios de importacion/.test(label))return 'inflation';if(rate&&/gdp|pib|consumption|consumo|production|produccion|industrial|actividad|activity|sales|ventas|employment|empleo/.test(label))return 'growth';return 'other';};
+  const heatBlue=(r,v,z)=>{const type=heatType(r.src);const directed=type==='growth'?-z:z;let a=Math.max(0,Math.min(1,(directed+2)/4));if(type==='growth'&&bb.tr!=='z'&&v<0)a=Math.max(a,.85);const stops=[[181,220,238],[132,186,229],[79,138,195],[41,90,154],[16,42,96],[6,22,62]];const step=a*(stops.length-1),index=Math.min(stops.length-2,Math.floor(step)),t=step-index,rgb=stops[index].map((c,i)=>Math.round(c+(stops[index+1][i]-c)*t));return `rgb(${rgb.join(',')})`;};
+  const cell=(r,date)=>{if(!r.map.has(date))return `<td class="bbmissing ${date!==dates[0]&&date.slice(5,7)==='01'?'heat-year-start':''}" title="Sin datos"></td>`;const v=r.map.get(date),z=standardize(r,v),color=heatBlue(r,v,z),txt=`${r.src.label} · ${date} · ${v.toLocaleString('es-ES',{maximumFractionDigits:2})} ${r.src.unit} · z=${z.toFixed(2)}`;return `<td class="${date!==dates[0]&&date.slice(5,7)==='01'?'heat-year-start':''}" style="background:${color}" title="${esc(txt)}" aria-label="${esc(txt)}"></td>`;};
+  host.innerHTML=`<p class="note">${freq==='Q'?'Trimestral':'Mensual'}${rows.some(r=>freq==='M'&&r.src.freq==='Q')?' (las series trimestrales repiten el valor del trimestre en sus tres meses)':''} · azul oscuro: inflación alta o crecimiento bajo; otras series: valores altos más oscuros · blanco: sin datos</p><div class="bbheat-scroll"><table class="bbheat" style="width:100%;min-width:720px;table-layout:fixed"><thead><tr><th class="heat-series" rowspan="2">${isEN()?'Series':'Serie'}</th>${yearGroups.map(([year,count])=>`<th class="heat-year" colspan="${count}" scope="colgroup" title="${year}">${count >= 3 ? year : ''}</th>`).join('')}</tr><tr>${dates.map(d=>`<th class="heat-period" title="${d}">${freq==='Q'?'T'+(Math.floor((+d.slice(5,7)-1)/3)+1):d.slice(5,7)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><th title="${esc(r.src.label)}">${esc(r.src.label.split(' · ')[0])}</th>${dates.map(d=>cell(r,d)).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${ids.some(id=>S()[id].freq==='W')?(isEN()?'Weekly averages require at least 3 observations per month or 10 per quarter. ':'Los promedios semanales requieren al menos 3 observaciones por mes o 10 por trimestre. '):''}Los datos diarios se promedian por mes o trimestre y los mensuales por trimestre; se requieren 15 días por mes, 40 por trimestre o los tres meses. La media y desviación típica se calculan por serie en el periodo visible; una serie constante tiene z = 0.</p>`;
 }
 let BIGDATA={"series":[]};
 const bigState={
