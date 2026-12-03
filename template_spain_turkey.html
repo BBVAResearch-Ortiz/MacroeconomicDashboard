@@ -241,7 +241,15 @@ table.fc td.f{font-weight:600}
 .big-totals .seg button:disabled:not([aria-pressed="true"]){opacity:.5;cursor:default}
 .pchip .big-reference{color:inherit;font:inherit;text-align:left;padding:0}
 .pchip .big-reference[aria-pressed="true"]{text-decoration:underline;text-underline-offset:3px}
+<!-- SPAIN-ONLY -->
+.big-chart-card.fig{gap:8px}
+.big-chart-card h3{white-space:normal;overflow:visible}
+.big-chart-card .seg{flex-wrap:wrap}
+.big-chart-card .series-chart-sources{display:block;order:4}
+.big-chart-card>.figure-csv-footer{order:5}
+<!-- SPAIN-ELSE -->
 .big-title h3{text-transform:none;letter-spacing:normal}
+<!-- SPAIN-END -->
 .transform-control{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:end;gap:8px}
 .transform-field{display:grid;gap:4px;min-width:0}
 .transform-field>select.axsel{min-width:0;max-width:none;text-overflow:ellipsis}
@@ -1592,7 +1600,16 @@ const SERIES_LABELS={
   'Grupo de series':'Series group', 'Subgrupo de series':'Series subgroup'
 };
 Object.assign(EN,SERIES_LABELS);
+<!-- SPAIN-ONLY -->
+function boardSeriesIds(){
+  return [...exIds(),...registerBigBoardSeries()];
+}
+<!-- SPAIN-END -->
 function explorerPath(id){
+<!-- SPAIN-ONLY -->
+  const series=S()[id];
+  if(series.bigData) return ['Big Data',...bigPath(series,false)];
+<!-- SPAIN-END -->
   const group=MACRO_GROUPS[macroGroup(S()[id])];
   if(IS_USA) return [group];
   const details=explorerDetails(id).filter(label=>label!==group);
@@ -1668,11 +1685,21 @@ function seriesTree(items,pathFor){
   return serialize(root);
 }
 function explorerGroups(exclude=[]){
+<!-- SPAIN-ONLY -->
+  const items=boardSeriesIds().filter(id=>!exclude.includes(id)).map(id=>({
+<!-- SPAIN-ELSE -->
   const items=exIds().filter(id=>!exclude.includes(id)).map(id=>({
+<!-- SPAIN-END -->
     id,label:`${S()[id].label} (${S()[id].unit})`
   }));
   const tree=seriesTree(items,explorerPath);
+<!-- SPAIN-ONLY -->
+  const groups=Object.values(MACRO_GROUPS);
+  if(!IS_EXTERNAL_MONITOR&&tree.groups.some(group=>group.label==='Big Data')) groups.push('Big Data');
+  tree.groups=groups.map(label=>
+<!-- SPAIN-ELSE -->
   tree.groups=Object.values(MACRO_GROUPS).map(label=>
+<!-- SPAIN-END -->
     tree.groups.find(group=>group.label===label)||{label,count:0,items:[],groups:[]});
   return tree;
 }
@@ -1766,7 +1793,11 @@ function bindSectionSearch(id,{entries,picks,limit,fixedSlot=null,destination=''
   update();
 }
 function explorerSearchEntries(){
+<!-- SPAIN-ONLY -->
+  return boardSeriesIds().map(id=>{
+<!-- SPAIN-ELSE -->
   return exIds().map(id=>{
+<!-- SPAIN-END -->
     const s=S()[id], path=explorerPath(id);
     return {id,label:s.label,detail:[...path.map(L10),L10(s.unit)].filter(Boolean).join(' · '),
       terms:[...path,s.unit,s.code,s.family,s.original_name]};
@@ -2189,7 +2220,11 @@ function boardSeriesTitle(id){
 function boardFigureHeading(rows){
   const plotted=rows.filter(row=>row.series);
   if(!plotted.length) return null;
+<!-- SPAIN-ONLY -->
+  const groups=[...new Set(plotted.map(({id})=>S()[id].bigData?'Big Data':L10(MACRO_GROUPS[macroGroup(S()[id])])))];
+<!-- SPAIN-ELSE -->
   const groups=[...new Set(plotted.map(({id})=>L10(MACRO_GROUPS[macroGroup(S()[id])])))];
+<!-- SPAIN-END -->
   const names=groups.length===1?[...new Set(plotted.map(({id})=>boardSeriesTitle(id)))]:groups;
   const title=names.length<3?names.join(' & '):names.slice(0,-1).join(', ')+' & '+names.at(-1);
   const units=[...new Set(plotted.map(({series})=>L10(series.unit)).filter(Boolean))];
@@ -2200,7 +2235,11 @@ function boardFigureHeading(rows){
 }
 let openScatterLink=false;
 function chooseScatterPair(catalog,kind,adjustment){
+<!-- SPAIN-ONLY -->
+  const candidates=new Set([...bb.picks,...boardSeriesIds()]);
+<!-- SPAIN-ELSE -->
   const candidates=new Set([...bb.picks,...exIds()]);
+<!-- SPAIN-END -->
   const picks=[];
   for(const id of candidates){
     const row=SERIES_TRANSFORMS.resolve(id,kind,catalog,-Infinity,ts(todayInMadrid()),isEN(),bb.baseDates[id],adjustment);
@@ -2209,7 +2248,12 @@ function chooseScatterPair(catalog,kind,adjustment){
   }
 }
 function viewBoard(){
+<!-- SPAIN-ONLY -->
+  if(!IS_EXTERNAL_MONITOR) loadBigNational();
+  const available=boardSeriesIds();
+<!-- SPAIN-ELSE -->
   const available=exIds();
+<!-- SPAIN-END -->
   const loadingSelections=(spainDriveLoading||turkeyLoading||usaLoading)&&bb.picks.some(id=>!Object.hasOwn(S(),id));
   if(loadingSelections||(spainDriveLoading&&!available.length)){
     panel.innerHTML=boardHeader(true)+`<p class="note" role="status">${isEN()?'Loading selected series…':'Cargando las series seleccionadas…'}</p>`;
@@ -2498,6 +2542,9 @@ function loadBigNational(force=false){
       if(JSON.stringify(data.series)===JSON.stringify(BIGDATA.series)) return false;
       BIGDATA=data;
       if(state.tab==='bigdata') viewBigData();
+<!-- SPAIN-ONLY -->
+      else if(state.tab==='explorador') viewBoard();
+<!-- SPAIN-END -->
       return true;
     }catch(e){return null;}
   },force);
@@ -2614,8 +2661,13 @@ const bigAliases=new Map(BIG_SEARCH_ALIASES.flatMap(names=>names.map(name=>[norm
 const bigMetric=s=>s.label.split(' · ').at(-2)||s.label;
 const bigVariant=s=>s.label.match(/ · (Nominal|Real)$/)?.[1]||'';
 const isBigConsumptionTotal=s=>(s.group==='Consumo'||Boolean(s.area))&&CONSUMPTION_TOTALS.has(normalizeSearch(bigMetric(s)));
+<!-- SPAIN-ONLY -->
+function bigNationalEntries(){
+  return (Array.isArray(BIGDATA.series)?BIGDATA.series:[]).map(series=>{
+<!-- SPAIN-ELSE -->
 function bigEntries(){
   const national=(Array.isArray(BIGDATA.series)?BIGDATA.series:[]).map(series=>{
+<!-- SPAIN-END -->
     const sheet=/^(ESP_Consumo|Inversion_España|España_Activ_Sectorial)_\d+$/.exec(series.id)?.[1];
     const s=sheet&&series.source==='BBVA Research'?{...series,source:`BBVA Research · Alta Frecuencia - España / ${sheet}`,
       link:'https://docs.google.com/spreadsheets/d/1lqU0EbQHoDATmfNNOl7yodFTve6MYxCHLjCoRczsVy8/edit'}:
@@ -2624,11 +2676,35 @@ function bigEntries(){
     if(s.group==='Consumo'&&bigMetric(s)==='Other') return {...s,label:'Consumo · Otros gastos · '+bigVariant(s)};
     return s;
   });
+<!-- SPAIN-ONLY -->
+}
+let bigBoardSnapshot;
+let bigBoardSeries=[];
+function registerBigBoardSeries(){
+  if(IS_EXTERNAL_MONITOR) return [];
+  if(bigBoardSnapshot!==BIGDATA){
+    for(const [id] of bigBoardSeries) delete DATA.series[id];
+    bigBoardSeries=bigNationalEntries().map(series=>[
+      '__board_big_'+series.id,
+      {...series,bigData:true,block:'aux',code:series.id,unit:'%',
+        data:series.data.map(([day,value,...flags])=>[day,Number.isFinite(value)?value*100:value,...flags])}
+    ]);
+    bigBoardSnapshot=BIGDATA;
+  }
+  for(const [id,series] of bigBoardSeries) DATA.series[id]=series;
+  return bigBoardSeries.map(([id])=>id);
+}
+function bigEntries(){
+<!-- SPAIN-END -->
   const regional=Object.entries(bigState.geoCache).flatMap(([key,series])=>{
     const area=key.split('|')[1];
     return series.map(s=>({...s,area}));
   });
+<!-- SPAIN-ONLY -->
+  return bigNationalEntries().concat(regional);
+<!-- SPAIN-ELSE -->
   return national.concat(regional);
+<!-- SPAIN-END -->
 }
 function bigNationalTotals(entries){
   return ['Real','Nominal'].map(variant=>entries.find(s=>!s.area&&isBigConsumptionTotal(s)&&bigVariant(s)===variant)).filter(Boolean);
@@ -2786,7 +2862,11 @@ async function selectBigTerritory(id){
   viewBigData('big-territory');
 }
 function bigChartTitle(selected){
+<!-- SPAIN-ONLY -->
+  if(bigState.view==='heat') return isEN()?'Consumption indicators':'Indicadores de consumo';
+<!-- SPAIN-ELSE -->
   if(bigState.view==='heat') return isEN()?'Spain: consumption indicators':'España: indicadores de consumo';
+<!-- SPAIN-END -->
   if(!selected.length) return isEN()?'Select a series':'Selecciona una serie';
   const labels=selected.map(s=>L10(s.label));
   if(bigState.view==='scatter') return labels.length<2?labels[0]:labels[1]+(isEN()?' vs. ':' frente a ')+labels[0];
@@ -2882,7 +2962,39 @@ function viewBigData(focus=''){
      aria-pressed="${s.id===bigState.reference}" title="${isEN()?'Use as the comparison reference':'Usar como referencia para comparar'}">${esc(s.label)}</button>`:esc(s.label);
    return `<span class="pchip"><i aria-hidden="true" style="background:var(${COLORS[i%4]})"></i>${label}<button type="button" data-big-remove="${esc(s.id)}" aria-label="${isEN()?'Remove':'Quitar'} ${esc(s.label)}">×</button></span>`;
  }).join('');
+<!-- SPAIN-ONLY -->
+ const heat=bigState.view==='heat', scatter=bigState.view==='scatter';
+ const subtitle=heat
+   ? (isEN()?'The full consumption table is shown automatically.':'La tabla completa de consumo se muestra automáticamente.')
+   : units.join(' · ');
+ const viewOptions=[['chart',isEN()?'Line chart':'Gráfico de líneas'],['scatter','Scatterplot'],['heat',isEN()?'Heat map':'Mapa de calor']];
+ const sources=[...new Set((plotted.length?plotted:plotSelection).map(s=>seriesSource(s.source||'BBVA Research')))];
+ const credit=heat?(isEN()?'BBVA Research and INE':'BBVA Research e INE'):sources.join(' · ')||'BBVA Research';
+ panel.innerHTML=`<div class="sechead"><h2>Big Data</h2>${heat?rangeCtl():''}</div>
+   <div class="bbwrap board-layout${heat?' bigheat-layout':''}">
+     <aside class="bbside" aria-label="${isEN()?'Select series':'Seleccionar series'}">
+       ${sectionSearch('big-search')}${bigTotalControls(totals)}
+       <div class="bbgrp"><span class="picklab">${isEN()?'Selected series':'Series seleccionadas'} (${bigState.selected.length}/4)</span>
+         ${controls}<div class="chips">${selected||`<span class="note">${isEN()?'No series selected':'No hay series seleccionadas'}</span>`}</div>
+       </div>
+     </aside>
+     ${entries.length?`<figure class="fig editorial-card board-figure big-chart-card">
+       <div class="figure-csv-title"><h3 title="${esc(title)}">${chartCountryPrefix()}${esc(title)}</h3><div class="sub">${esc(subtitle)}</div></div>
+       <div class="seg" role="group" aria-label="${isEN()?'View':'Vista'}">
+         ${viewOptions.map(([view,label])=>`<button type="button" data-big-view="${view}" aria-pressed="${bigState.view===view}">${label}</button>`).join('')}
+       </div>
+       ${plan?transformationControls('big-transform',plan)+chartRangeCtl():''}
+       ${heat?`<div id="big-heat"></div>`:scatter?`
+         <div class="note">${isEN()?'Select two series: first on X, second on Y.':'Selecciona dos series: la primera en X y la segunda en Y.'}</div>
+         <button type="button" class="btn ghost" id="big-swap">${isEN()?'Swap axes':'Intercambiar ejes'}</button>
+         <div class="chart" id="big-scatter"></div>`:`<div class="chart" id="big-chart"></div><div class="lg" id="big-legend"></div>`}
+       <figcaption class="src">${isEN()?'Source':'Fuente'}: ${esc(credit)}</figcaption>
+       <div class="figure-csv-footer"><button type="button" class="btn ghost csv-action" id="big-csv" disabled>${isEN()?'Download CSV':'Descargar CSV'}</button></div>
+     </figure>`:`<p class="note">${isEN()?'Data are not available yet.':'Datos pendientes de incorporación.'}</p>`}
+   </div>`;
+<!-- SPAIN-ELSE -->
  panel.innerHTML=`<div class="sechead"><h2>Big Data</h2>${bigState.view==='heat'?rangeCtl():''}</div><div class="bbwrap ${bigState.view==='heat'?'bigheat-layout':''}"><aside class="bbside" aria-label="${isEN()?'Select series':'Seleccionar series'}">${sectionSearch('big-search')}${bigTotalControls(totals)}<div class="bbgrp"><span class="picklab">${isEN()?'Selected series':'Series seleccionadas'} (${bigState.selected.length}/4)</span>${controls}<div class="chips">${selected||`<span class="note">${isEN()?'No series selected':'No hay series seleccionadas'}</span>`}</div></div></aside>${entries.length?`<figure class="fig" style="margin:0;min-width:0"><div class="big-title"><h3>${chartCountryPrefix()}${esc(title)}</h3><div class="sub">${bigState.view==='heat'?(isEN()?'The full consumption table is shown automatically.':'La tabla completa de consumo se muestra automáticamente.'):(units.length?esc((isEN()?'Units: ':'Unidades: ')+units.join(' · ')):'')}</div></div><div class="seg" role="group" aria-label="${isEN()?'View':'Vista'}"><button type="button" data-big-view="chart" aria-pressed="${bigState.view==='chart'}">${isEN()?'Line chart':'Gráfico de líneas'}</button><button type="button" data-big-view="scatter" aria-pressed="${bigState.view==='scatter'}">Scatterplot</button><button type="button" data-big-view="heat" aria-pressed="${bigState.view==='heat'}">${isEN()?'Heat map':'Mapa de calor'}</button></div>${plan?transformationControls('big-transform',plan)+chartRangeCtl():''}${bigState.view==='heat'?`<div id="big-heat"></div>`:bigState.view==='scatter'?`<div class="sub">${isEN()?'Select two series: first on X, second on Y.':'Selecciona dos series: la primera en X y la segunda en Y.'}</div><button type="button" class="btn ghost" id="big-swap">${isEN()?'Swap axes':'Intercambiar ejes'}</button><div class="chart" id="big-scatter"></div>`:`<div class="chart" id="big-chart"></div>`}<figcaption class="src">${bigState.view==='heat'?'Fuente: BBVA Research e INE':'Fuente: BBVA Research'}</figcaption><div class="figure-csv-footer"><button type="button" class="btn ghost csv-action" id="big-csv" disabled>${isEN()?'Download CSV':'Descargar CSV'}</button></div></figure>`:`<p class="note">${isEN()?'Data are not available yet.':'Datos pendientes de incorporación.'}</p>`}</div>`;
+<!-- SPAIN-END -->
  bindRange();
  const catalogDisclosure=document.getElementById('big-catalog');
  const list=document.getElementById('big-series-field');
@@ -2965,7 +3077,12 @@ function viewBigData(focus=''){
        data:!percentScale&&s.percentScale?s.data.map(([d,v,f])=>[d,v*100,f]):s.data};
      return {id,name:s.label,color:COLORS[s.index%4]};
    });
+<!-- SPAIN-ONLY -->
+   drawChart(chart,{lines,aria:title,height:420,percentScale,start,csv:false,hoverOnly:true});
+   document.getElementById('big-legend').innerHTML=legendHTML(lines,[],true);
+<!-- SPAIN-ELSE -->
    drawChart(chart,{lines,aria:title,height:420,percentScale,start,featured:true,csv:false});
+<!-- SPAIN-END -->
    if(csv) csv.disabled=!chart.querySelector('svg');
  };
  draw();observe(draw);tr(panel);
@@ -3205,7 +3322,11 @@ async function reload(manual){
   const [base, drive, big] = await Promise.allSettled([
     IS_EXTERNAL_MONITOR ? null : fetchDashboardBase(),
     fetchDriveSnapshot(driveData.version),
+<!-- SPAIN-ONLY -->
+    !IS_EXTERNAL_MONITOR&&(manual||['bigdata','explorador'].includes(state.tab)) ? refreshBigData() : null
+<!-- SPAIN-ELSE -->
     !IS_EXTERNAL_MONITOR&&(manual||state.tab==='bigdata') ? refreshBigData() : null
+<!-- SPAIN-END -->
   ]);
   if(request !== reloadSequence) return;
   const availableBase = !IS_EXTERNAL_MONITOR && base.status === 'fulfilled' && base.value.meta.refreshed >= before;

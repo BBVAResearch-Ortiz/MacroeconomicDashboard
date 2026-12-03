@@ -538,6 +538,16 @@ USA_MODELS_SCRIPTS = """<script id="frbus-embedded" type="application/json">__FR
 
 tpl = Path("template.html").read_text(encoding="utf-8")
 regional_tpl = Path("template_spain_turkey.html").read_text(encoding="utf-8")
+
+def regional_template(template, *, spain):
+    """Resolve Spain-only blocks before substituting dashboard data."""
+    sections = re.compile(
+        r"^<!-- SPAIN-ONLY -->\n(.*?)(?:^<!-- SPAIN-ELSE -->\n(.*?))?^<!-- SPAIN-END -->\n",
+        re.MULTILINE | re.DOTALL,
+    )
+    return sections.sub(lambda match: (match[1] if spain else match[2]) or "", template)
+
+
 if any(template.count("__DATA__") != 1 for template in (tpl, regional_tpl)):
     raise ValueError("Each dashboard template must contain exactly one __DATA__ placeholder")
 data = json.loads(Path("data.json").read_text(encoding="utf-8"))
@@ -548,12 +558,12 @@ encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<
 bigdata_file = Path("bigdata.json")
 bigdata = json.loads(bigdata_file.read_text(encoding="utf-8")) if bigdata_file.exists() else {"series": []}
 big_encoded = json.dumps(bigdata, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-page = regional_tpl.replace("__DATA__", encoded).replace("__BIGDATA__", big_encoded)
+page = regional_template(regional_tpl, spain=True).replace("__DATA__", encoded).replace("__BIGDATA__", big_encoded)
 Path("espana.html").write_text(page, encoding="utf-8")
 Path("artifact.html").write_text(page, encoding="utf-8")
 
 empty_data = json.dumps({"series": {}, "meta": {"refreshed": "", "n_series": 0}}, separators=(",", ":"))
-turkey = regional_tpl.replace("__DATA__", empty_data).replace("__BIGDATA__", '{"series":[]}')
+turkey = regional_template(regional_tpl, spain=False).replace("__DATA__", empty_data).replace("__BIGDATA__", '{"series":[]}')
 turkey = turkey.replace('<html lang="es">', '<html lang="es" data-monitor="turkey">', 1)
 turkey = turkey.replace('<title>BBVA Research Monitor Macro España</title>',
                         '<title>BBVA Research Monitor Macro Turkey</title>', 1)
