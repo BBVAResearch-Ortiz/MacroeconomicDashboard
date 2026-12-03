@@ -1010,7 +1010,7 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(page.locator('#stamp')).to_contain_text('61 series')
         expect(page.locator('#foot a')).to_have_count(3)
         source = page.locator('#bbchart .source-publisher').first
-        expect(source).to_contain_text('Ministry of Treasury and Finance of Türkiye')
+        expect(source).to_contain_text('Ministry of Treasury and Finance of Turkey')
         expect(source).to_have_attribute('href', 'https://en.hmb.gov.tr/public-finance')
         with page.expect_download() as pending:
             page.locator('.figure-csv-header .csv-action').click()

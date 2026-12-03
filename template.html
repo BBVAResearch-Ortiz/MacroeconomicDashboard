@@ -641,13 +641,14 @@ function core(x){ if(EN[x]!=null) return EN[x]; let m;
   return rules(x); }
 function toEN(s){ if(s==null) return s; const k=s.trim(); if(!k) return s; const i0=s.indexOf(k); return s.slice(0,i0)+core(k)+s.slice(i0+k.length); }
 const L10=x=>isEN()?toEN(x):x;
+const displayCountryName = text => text.replace(/\b(?:T[üu]rkiye|Turquía)\b/gi, 'Turkey');
 function tr(root){ if(!root) return; const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(SCRIPT|STYLE|CODE)$/.test(n.parentNode.nodeName)||n.parentElement?.closest?.('#usa-models-host')?2:1});
-  let n; while((n=w.nextNode())){ if(n._es===undefined) n._es=n.data; const v=isEN()?toEN(n._es):n._es; if(n.data!==v) n.data=v; }
-  root.querySelectorAll?.('[aria-label],[title],optgroup[label]').forEach(el=>{ if(el.closest?.('#usa-models-host')) return; el._esA=el._esA||{}; ['aria-label','title','label'].forEach(a=>{ if(!el.hasAttribute(a)) return; if(el._esA[a]===undefined) el._esA[a]=el.getAttribute(a); el.setAttribute(a, isEN()?toEN(el._esA[a]):el._esA[a]); }); }); }
+  let n; while((n=w.nextNode())){ if(n._es===undefined) n._es=n.data; const v=displayCountryName(L10(n._es)); if(n.data!==v) n.data=v; }
+  root.querySelectorAll?.('[aria-label],[title],optgroup[label]').forEach(el=>{ if(el.closest?.('#usa-models-host')) return; el._esA=el._esA||{}; ['aria-label','title','label'].forEach(a=>{ if(!el.hasAttribute(a)) return; if(el._esA[a]===undefined) el._esA[a]=el.getAttribute(a); el.setAttribute(a, displayCountryName(L10(el._esA[a]))); }); }); }
 const IS_TURKEY = document.documentElement.dataset.monitor === 'turkey';
 const IS_USA = document.documentElement.dataset.monitor === 'usa';
 const IS_EXTERNAL_MONITOR = IS_TURKEY || IS_USA;
-const chartCountry = () => IS_USA ? 'USA' : IS_TURKEY ? (isEN() ? 'Türkiye' : 'Turquía') : (isEN() ? 'Spain' : 'España');
+const chartCountry = () => IS_USA ? 'USA' : IS_TURKEY ? 'Turkey' : (isEN() ? 'Spain' : 'España');
 const chartCountryPrefix = () => `<span class="chart-country">${chartCountry()} · </span>`;
 let turkeyLoading = IS_TURKEY && location.protocol !== 'file:';
 let usaLoading = IS_USA && location.protocol !== 'file:';
@@ -3008,10 +3009,10 @@ function render(){ applyDriveLocale(); renderTabs(); panel.setAttribute('aria-la
       else viewBlock(state.tab);
     }
     else panel.innerHTML=`<p class="note">${turkeyLoading?(isEN()?'Loading data…':'Cargando datos…'):(isEN()?'Data unavailable.':'Datos no disponibles.')}</p>`;
-    const title=isEN()?'BBVA Research Türkiye Macro Monitor':'BBVA Research Monitor Macro Turquía';
+    const title=isEN()?'BBVA Research Turkey Macro Monitor':'BBVA Research Monitor Macro Turkey';
     document.title=title;
     document.querySelector('.mast h1').textContent=title;
-    document.querySelector('.mast .lede').textContent=isEN()?'Türkiye macroeconomic and financial indicators.':'Indicadores macroeconómicos y financieros de Turquía.';
+    document.querySelector('.mast .lede').textContent=isEN()?'Turkey macroeconomic and financial indicators.':'Indicadores macroeconómicos y financieros de Turkey.';
     const workbookTime=driveData.updatedAt?new Intl.DateTimeFormat(isEN()?'en-GB':'es-ES',
       {timeZone:'Europe/Madrid',dateStyle:'short',timeStyle:'short'}).format(new Date(driveData.updatedAt)):'';
     const publicationLabel=driveData.sourceName==='turkey_macro_master.xlsx'?(isEN()?'Workbook published: ':'Excel publicado: '):
@@ -3020,10 +3021,10 @@ function render(){ applyDriveLocale(); renderTabs(); panel.setAttribute('aria-la
       ? (isEN()?'Latest observation: ':'Última observación: ')+DATA.meta.refreshed+' · '+DATA.meta.n_series+' series'+
         (workbookTime?' · '+publicationLabel+workbookTime:'') : '';
     document.getElementById('foot').innerHTML=`${isEN()?'Sources':'Fuentes'}:
-      <a href="https://en.hmb.gov.tr/public-finance">${isEN()?'Ministry of Treasury and Finance of Türkiye (HMB)':'Ministerio de Tesoro y Finanzas de Türkiye (HMB)'}</a> ·
+      <a href="https://en.hmb.gov.tr/public-finance">${isEN()?'Ministry of Treasury and Finance of Turkey (HMB)':'Ministerio de Tesoro y Finanzas de Turkey (HMB)'}</a> ·
       <a href="https://www.bddk.org.tr/Veri/Detay/74">${isEN()?'Banking Regulation and Supervision Agency (BDDK)':'Agencia de Regulación y Supervisión Bancaria (BDDK)'}</a>${
         Object.values(driveData.series).some(series=>series.link?.startsWith('https://ticaret.gov.tr/'))
-          ? ` · <a href="https://ticaret.gov.tr/istatistikler/dis-ticaret-istatistikleri">${isEN()?'Ministry of Trade of Türkiye':'Ministerio de Comercio de Türkiye'}</a>` : ''
+          ? ` · <a href="https://ticaret.gov.tr/istatistikler/dis-ticaret-istatistikleri">${isEN()?'Ministry of Trade of Turkey':'Ministerio de Comercio de Turkey'}</a>` : ''
       }.`;
   }else if(IS_USA){
     const mainWrap=panel.closest('main');

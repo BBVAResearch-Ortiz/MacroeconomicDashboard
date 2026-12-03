@@ -644,7 +644,7 @@ class DashboardBrowserTests(unittest.TestCase):
         sources = page.locator('.board-figure > .series-chart-sources')
         sources.locator('summary').click()
         source = sources.locator('.source-publisher').first
-        expect(source).to_contain_text('Ministry of Treasury and Finance of Türkiye')
+        expect(source).to_contain_text('Ministry of Treasury and Finance of Turkey')
         expect(source).to_have_attribute('href', 'https://en.hmb.gov.tr/public-finance')
         with page.expect_download() as pending:
             page.locator('.board-figure > .figure-csv-footer .csv-action').click()

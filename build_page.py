@@ -556,11 +556,11 @@ empty_data = json.dumps({"series": {}, "meta": {"refreshed": "", "n_series": 0}}
 turkey = regional_tpl.replace("__DATA__", empty_data).replace("__BIGDATA__", '{"series":[]}')
 turkey = turkey.replace('<html lang="es">', '<html lang="es" data-monitor="turkey">', 1)
 turkey = turkey.replace('<title>BBVA Research Monitor Macro España</title>',
-                        '<title>BBVA Research Monitor Macro Turquía</title>', 1)
+                        '<title>BBVA Research Monitor Macro Turkey</title>', 1)
 turkey = turkey.replace('<h1>BBVA Research Monitor Macro España</h1>',
-                        '<h1>BBVA Research Monitor Macro Turquía</h1>', 1)
+                        '<h1>BBVA Research Monitor Macro Turkey</h1>', 1)
 turkey = re.sub(r'<p class="lede">[^<]*</p>',
-                '<p class="lede">Indicadores macroeconómicos y financieros de Turquía.</p>', turkey, count=1)
+                '<p class="lede">Indicadores macroeconómicos y financieros de Turkey.</p>', turkey, count=1)
 Path("turquia.html").write_text(turkey, encoding="utf-8")
 
 frbus_file = Path("frbus_resultados.json")
