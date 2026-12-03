@@ -7,7 +7,8 @@
   const description = section.querySelector('.pilot-header p');
   const snapshotLink = section.querySelector('.pilot-header>a');
   const copy = document.getElementById('country-placeholder-copy');
-  const countryNames = { france: ['Francia', 'France'], netherlands: ['Países Bajos', 'Netherlands'], italy: ['Italia', 'Italy'], germany: ['Alemania', 'Germany'] };
+  const countryPanel = section.parentElement;
+  const countryNames = { eurozone: ['Eurozona', 'Eurozone'], france: ['Francia', 'France'], netherlands: ['Países Bajos', 'Netherlands'], italy: ['Italia', 'Italy'], germany: ['Alemania', 'Germany'] };
   const snapshots = {};
   const lang = () => document.documentElement.lang === 'en' ? 'en' : 'es';
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -22,13 +23,24 @@
     return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'es-ES', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
   }
 
-  function chart(observations, label, language) {
+  function chart(observations, label, language, frequency) {
     const points = observations.filter(row => Array.isArray(row) && row.length === 2 && Number.isFinite(Number(row[1])));
     const values = points.map(row => Number(row[1]));
     if (!points.length) return '';
     const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
-    const coords = values.map((value, index) => `${(26 + index * 588 / Math.max(1, values.length - 1)).toFixed(1)},${(16 + (max - value) * 126 / span).toFixed(1)}`).join(' ');
-    return `<svg viewBox="0 0 640 190" role="img" aria-label="${escapeHtml(label)}"><line x1="26" y1="16" x2="614" y2="16" class="pilot-gridline"/><line x1="26" y1="142" x2="614" y2="142" class="pilot-gridline"/><text x="24" y="11" class="pilot-axis">${max.toLocaleString(language === 'en' ? 'en-GB' : 'es-ES', { maximumFractionDigits: 1 })}</text><text x="24" y="158" class="pilot-axis">${min.toLocaleString(language === 'en' ? 'en-GB' : 'es-ES', { maximumFractionDigits: 1 })}</text><polyline points="${coords}" class="pilot-line"/><text x="26" y="180" class="pilot-axis">${escapeHtml(points[0][0])}</text><text x="614" y="180" text-anchor="end" class="pilot-axis">${escapeHtml(points.at(-1)[0])}</text></svg>`;
+    const rawStep = span / 4, power = 10 ** Math.floor(Math.log10(rawStep || 1));
+    const fraction = rawStep / power, step = (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power;
+    const low = Math.floor(min / step) * step, high = Math.ceil(max / step) * step || low + step;
+    const left = 56, right = 624, top = 14, bottom = 194, width = right - left, height = bottom - top;
+    const x = index => left + index * width / Math.max(1, points.length - 1);
+    const y = value => top + (high - value) * height / (high - low || 1);
+    const ticks = [];
+    for (let value = low, count = 0; value <= high + step / 1000 && count < 8; value += step, count++) ticks.push(value);
+    const path = points.map((row, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(Number(row[1])).toFixed(1)}`).join(' ');
+    const dateTicks = [...new Set([0, Math.round((points.length - 1) / 3), Math.round(2 * (points.length - 1) / 3), points.length - 1])];
+    const tickText = ticks.map(value => `<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" stroke="#E2E6EA"/><text x="${left - 8}" y="${y(value) + 4}" text-anchor="end">${value.toLocaleString(language === 'en' ? 'en-GB' : 'es-ES', { maximumFractionDigits: 2 })}</text>`).join('');
+    const dateText = dateTicks.map(index => `<text x="${x(index)}" y="${bottom + 24}" text-anchor="${index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'}">${escapeHtml(displayPeriod(points[index][0], frequency, language))}</text>`).join('');
+    return `<svg viewBox="0 0 640 224" role="img" aria-label="${escapeHtml(label)}">${tickText}${dateText}<path d="${path}" fill="none" stroke="#1168E8" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(points.length - 1)}" cy="${y(Number(points.at(-1)[1]))}" r="3.5" fill="#1168E8" stroke="#fff" stroke-width="1.5"/></svg>`;
   }
 
   function showUnavailable(country, language) {
@@ -42,6 +54,7 @@
     copy.hidden = false;
     copy.textContent = messages[country] || '';
     section.hidden = true;
+    countryPanel.classList.remove('chart-view');
   }
 
   function render() {
@@ -50,6 +63,7 @@
     copy.hidden = true;
     if (selected === 'eurozone') {
       section.hidden = false;
+      countryPanel.classList.add('chart-view');
       const snapshot = snapshots.eurozone;
       if (!snapshot) { status.textContent = en ? 'Loading Eurostat data…' : 'Cargando datos de Eurostat…'; return; }
       header.textContent = en ? 'Macroeconomic indicators · Eurostat pilot' : 'Indicadores macroeconómicos · piloto Eurostat';
@@ -63,6 +77,7 @@
     const country = snapshots.national?.countries?.[selected];
     if (!country || country.status !== 'ok') { showUnavailable(selected, language); return; }
     section.hidden = false;
+    countryPanel.classList.add('chart-view');
     header.textContent = en ? `${countryNames[selected][1]} · national HICP` : `${countryNames[selected][0]} · IPCH nacional`;
     description.textContent = en ? 'National statistical institute series fetched from its public API. Definitions and publication dates can differ from Eurostat.' : 'Serie del instituto estadístico nacional descargada de su API pública. La definición y la fecha de publicación pueden diferir de Eurostat.';
     snapshotLink.href = 'drive_ingestion/snapshots/eurozone-national.json';
@@ -74,13 +89,16 @@
     const rows = Object.entries(snapshot.series || {});
     grid.replaceChildren();
     for (const [id, series] of rows) {
-      const data = series.observaciones || [], last = data.at(-1);
+      const data = series.observaciones || [];
       const title = series.translations?.[language]?.titulo_serie || series.titulo_serie || id;
       const note = series.translations?.[language]?.subtitulo_descripcion || series.subtitulo_descripcion || '';
       const source = /^https:\/\//i.test(series.source_url || '') ? series.source_url : '#';
-      const value = Number(last?.[1]), card = document.createElement('article');
-      card.className = 'pilot-card';
-      card.innerHTML = `<div class="pilot-card-top"><div><span class="pilot-tag">${escapeHtml(series.bloque || '')}</span><h4>${escapeHtml(title)}</h4></div><div class="pilot-value">${Number.isFinite(value) ? value.toLocaleString(language === 'en' ? 'en-GB' : 'es-ES', { maximumFractionDigits: 2 }) : '—'} <small>${escapeHtml(series.unidad || '')}</small></div></div><p class="pilot-period">${last ? escapeHtml(displayPeriod(last[0], series.frecuencia, language)) : ''} · ${data.length} ${language === 'en' ? 'observations' : 'observaciones'}</p><div class="pilot-chart">${chart(data, title, language)}</div><p class="pilot-note">${escapeHtml(note)}</p><a class="pilot-source" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">${language === 'en' ? `Source: ${sourceName}` : `Fuente: ${sourceName}`} ↗</a>`;
+      const country = document.querySelector('#euro-country-nav button[aria-pressed="true"]')?.dataset.country || 'eurozone';
+      const countryName = countryNames[country]?.[language === 'en' ? 1 : 0] || countryNames.eurozone[language === 'en' ? 1 : 0];
+      const fullTitle = `${countryName} · ${title}`;
+      const card = document.createElement('figure');
+      card.className = 'pilot-card fig gcard editorial-card';
+      card.innerHTML = `<div><h3 title="${escapeHtml(fullTitle)}"><span class="chart-country">${escapeHtml(countryName)} · </span>${escapeHtml(title)}</h3><div class="sub" title="${escapeHtml(note)}">${escapeHtml(note)}</div></div><div class="legend"><span><i style="background:#1168E8"></i>${escapeHtml(title)}</span></div><div class="chart">${chart(data, fullTitle, language, series.frecuencia)}</div><figcaption class="src">${language === 'en' ? 'Source: ' : 'Fuente: '}<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">${escapeHtml(series.fuente || sourceName)}</a></figcaption>`;
       grid.append(card);
     }
     status.textContent = language === 'en' ? `Loaded ${rows.length} series · snapshot ${snapshot.origen?.actualizado_utc || ''}` : `${rows.length} series cargadas · snapshot ${snapshot.origen?.actualizado_utc || ''}`;
