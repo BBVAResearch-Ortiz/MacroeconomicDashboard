@@ -663,6 +663,8 @@ function tr(root){ if(!root) return; const w=document.createTreeWalker(root,Node
 const IS_TURKEY = document.documentElement.dataset.monitor === 'turkey';
 const IS_USA = document.documentElement.dataset.monitor === 'usa';
 const IS_EXTERNAL_MONITOR = IS_TURKEY || IS_USA;
+const chartCountry = () => IS_USA ? 'USA' : IS_TURKEY ? (isEN() ? 'Türkiye' : 'Turquía') : (isEN() ? 'Spain' : 'España');
+const chartCountryPrefix = () => `<span class="chart-country">${chartCountry()} · </span>`;
 let turkeyLoading = IS_TURKEY && location.protocol !== 'file:';
 let usaLoading = IS_USA && location.protocol !== 'file:';
 let spainDriveLoading = !IS_EXTERNAL_MONITOR && location.protocol !== 'file:';
@@ -1184,7 +1186,7 @@ function viewPrevisiones(){
     tracking.push([L10(o.label),L10(o.unit),o.forecast,obs,gap,per,L10(F.source),F.link,...csvSourceFields(s)]);
     return `<tr><td>${esc(o.label)}<span class="u">${esc(o.unit)}</span></td><td class="f">${f1(o.forecast)}</td><td><b>${f1(obs)}</b></td><td>${(gap>0?'+':'')+f1(gap)}</td><td class="src" style="white-space:normal">${esc(per)} · ${esc(o.how)}</td></tr>`; }).join('');
   panel.innerHTML=`<div class="sechead"><div><p class="kicker">${esc(F.source)}</p><h2>Previsiones BBVA Research</h2></div></div>
-   <div class="bigbars"><figure class="fig" style="margin:0"><div><h3>Crecimiento del PIB</h3><div class="sub">Variación anual, % · (p): previsión</div></div>
+   <div class="bigbars"><figure class="fig" style="margin:0"><div><h3>${chartCountryPrefix()}Crecimiento del PIB</h3><div class="sub">Variación anual, % · (p): previsión</div></div>
      <div class="bb">${gdp.map((v,i)=>`<div class="col"><span class="v" style="color:var(${col[i]})">${f1(v)}%</span><div class="bar" style="height:${(v/mx*78).toFixed(1)}%;background:var(${col[i]})"></div></div>`).join('')}</div>
      <div class="bb-x">${yrs.map(y=>`<div>${y}${rev(y)}</div>`).join('')}</div>
      <figcaption class="src">Fuente: BBVA Research a partir de INE</figcaption></figure>
@@ -1216,7 +1218,7 @@ function autoSub(s){ const adj=/CVEC|ajustados de estacionalidad|desestacionaliz
   const u={'% a/a':'% sobre un año antes','%':'%','% PIB':'% del PIB','pp':'puntos porcentuales','pb':'puntos básicos','M€':'millones de euros','mm€':'miles de millones de euros','miles':'miles','índice':'índice','saldo':'saldo de respuestas'}[s.unit]||s.unit;
   return [u, adj?'CVEC':null, {M:'mensual',Q:'trimestral',D:'diario'}[s.freq]].filter(Boolean).join(' · '); }
 function tblBlock(title, sub, inner, src, actions=''){
-  return `<figure class="fig tblfig" style="margin:0"><div class="tblhead2"><div><h3>${title}</h3><div class="sub">${sub}</div></div>${actions}</div>${inner}<figcaption class="src">${src}</figcaption></figure>`; }
+  return `<figure class="fig tblfig" style="margin:0"><div class="tblhead2"><div><h3>${chartCountryPrefix()}${title}</h3><div class="sub">${sub}</div></div>${actions}</div>${inner}<figcaption class="src">${src}</figcaption></figure>`; }
 const SRC_ALL='Fuente: INE, Banco de España, Seguridad Social, SEPE y Ministerio de Economía (BDSICE)';
 const GALLERY=[ // [series, polarity (+1 up is good, -1 up is bad), tab, extra line]
   ['pib_yoy',1,'actividad','pib_qoq'],['paro_epa',-1,'empleo'],['afil_yoy',1,'empleo'],
@@ -1246,7 +1248,7 @@ function ovCard(id,i,attr,extra){ const s=S()[id]; if(!s) return '';
   const baseSub=gdp?'Variación trimestral (barras) e interanual (línea), % · CVEC':extra?autoSub(s)+' · '+(isEN()?'headline and core':'general y subyacente'):autoSub(s);
   const {title,sub}=gdp?{title:'PIB',sub:baseSub}:cardTitle(s.label,baseSub);
   const lg=gdp?legendHTML([{name:'PIB t/t',color:'--qbar'},{name:'PIB a/a',color:'--s1'}],[{name:'PIB t/t',color:'--qbar'}]):extra?legendHTML([{name:s.label,color:'--s1'},{name:S()[extra].label,color:'--s2'}]):legendHTML([{name:s.label,color:'--s1'}],useBars(id,s)?[{name:s.label,color:'--s1'}]:[],true);
-  return `<figure class="fig gcard editorial-card" style="margin:0"><div><h3 title="${esc(title)}">${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
+  return `<figure class="fig gcard editorial-card" style="margin:0"><div><h3 title="${esc(title)}">${chartCountryPrefix()}${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
     ${lg}
     <div class="chart" ${attr}="${i}"></div>
     <figcaption class="src">Fuente: ${srcLine([id].concat(gdp?['pib_qoq']:extra?[extra]:[]))}</figcaption></figure>`; }
@@ -1313,7 +1315,7 @@ function viewBlock(key){
   const figures=themeFigures(key,active.items);
   const start=cutoff();
   panel.innerHTML=heading+selector+`<div class="grid editorial-gallery">${figures.map((f,i)=>`
-    <figure class="fig editorial-card${f.wide?' wide':''}" style="margin:0"><div><h3 title="${esc(f.t)}">${esc(f.t)}</h3><div class="sub" title="${esc(f.sub)}">${esc(f.sub)}</div></div>
+    <figure class="fig editorial-card${f.wide?' wide':''}" style="margin:0"><div><h3 title="${esc(f.t)}">${chartCountryPrefix()}${esc(f.t)}</h3><div class="sub" title="${esc(f.sub)}">${esc(f.sub)}</div></div>
     <div class="lg" data-i="${i}"></div><div class="chart" data-i="${i}"></div>
     <figcaption class="src">Fuente: ${srcLine(figureIds(f))}</figcaption></figure>`).join('')}</div>`;
   bindRange();
@@ -2186,13 +2188,12 @@ function boardSeriesTitle(id){
 function boardFigureHeading(rows){
   const plotted=rows.filter(row=>row.series);
   if(!plotted.length) return null;
-  const country=IS_USA?'USA':IS_TURKEY?(isEN()?'Türkiye':'Turquía'):(isEN()?'Spain':'España');
   const groups=[...new Set(plotted.map(({id})=>L10(MACRO_GROUPS[macroGroup(S()[id])])))];
   const names=groups.length===1?[...new Set(plotted.map(({id})=>boardSeriesTitle(id)))]:groups;
   const title=names.length<3?names.join(' & '):names.slice(0,-1).join(', ')+' & '+names.at(-1);
   const units=[...new Set(plotted.map(({series})=>L10(series.unit)).filter(Boolean))];
   return {
-    title:`${country}: ${title}`,
+    title,
     subtitle:bb.mode==='heat'?(isEN()?'Standard deviations':'Desviaciones típicas'):units.join(' · ')
   };
 }
@@ -2268,7 +2269,7 @@ function viewBoard(){
      ${scatter?scatterControls(plan):''}
    </aside>
    <figure class="board-figure ${gallery?'bbgallery':'fig'}${IS_USA?' bbfig':''}"${scatter?' data-sources-slot="bb-scatter-sources"':''}>
-     ${heading?`<div class="figure-csv-title"><h3 class="board-chart-title">${esc(heading.title)}</h3><div class="sub">${esc(heading.subtitle)}</div></div>`:''}
+     ${heading?`<div class="figure-csv-title"><h3 class="board-chart-title">${chartCountryPrefix()}${esc(heading.title)}</h3><div class="sub">${esc(heading.subtitle)}</div></div>`:''}
      ${scatter?'':chartRangeCtl(false)}
      <div class="chart" id="bbchart"></div><div class="lg" id="bblg"></div>
      ${!IS_USA&&mixedUnits?`<p class="note board-chart-note">${isEN()?'Series use different units. Use dual axes or standardize the values to compare them.':'Las series tienen unidades distintas. Usa dos ejes o estandariza los valores para compararlas.'}</p>`:''}
@@ -2374,7 +2375,7 @@ function drawBoard(plots,start){
       const s=S()[line.id];
       const label=esc(L10(s.label));
       const metadata=[L10(unitLabel(s.unit)),frequency[s.freq]||s.freq].filter(Boolean).join(' · ');
-      return `<figure class="fig bbmini" style="margin:0"><div><h3 title="${label}">${label}</h3><div class="sub">${esc(metadata)}</div></div>
+      return `<figure class="fig bbmini" style="margin:0"><div><h3 title="${label}">${chartCountryPrefix()}${label}</h3><div class="sub">${esc(metadata)}</div></div>
         <div class="bbmini-chart chart" data-mini="${i}"></div>
         ${bands?`<div class="band-key" data-band-key="${i}"></div>`:''}
         <div class="figure-csv-footer"></div></figure>`;
@@ -2880,7 +2881,7 @@ function viewBigData(focus=''){
      aria-pressed="${s.id===bigState.reference}" title="${isEN()?'Use as the comparison reference':'Usar como referencia para comparar'}">${esc(s.label)}</button>`:esc(s.label);
    return `<span class="pchip"><i aria-hidden="true" style="background:var(${COLORS[i%4]})"></i>${label}<button type="button" data-big-remove="${esc(s.id)}" aria-label="${isEN()?'Remove':'Quitar'} ${esc(s.label)}">×</button></span>`;
  }).join('');
- panel.innerHTML=`<div class="sechead"><h2>Big Data</h2>${bigState.view==='heat'?rangeCtl():''}</div><div class="bbwrap ${bigState.view==='heat'?'bigheat-layout':''}"><aside class="bbside" aria-label="${isEN()?'Select series':'Seleccionar series'}">${sectionSearch('big-search')}${bigTotalControls(totals)}<div class="bbgrp"><span class="picklab">${isEN()?'Selected series':'Series seleccionadas'} (${bigState.selected.length}/4)</span>${controls}<div class="chips">${selected||`<span class="note">${isEN()?'No series selected':'No hay series seleccionadas'}</span>`}</div></div></aside>${entries.length?`<figure class="fig" style="margin:0;min-width:0"><div class="big-title"><h3>${esc(title)}</h3><div class="sub">${bigState.view==='heat'?(isEN()?'The full consumption table is shown automatically.':'La tabla completa de consumo se muestra automáticamente.'):(units.length?esc((isEN()?'Units: ':'Unidades: ')+units.join(' · ')):'')}</div></div><div class="seg" role="group" aria-label="${isEN()?'View':'Vista'}"><button type="button" data-big-view="chart" aria-pressed="${bigState.view==='chart'}">${isEN()?'Line chart':'Gráfico de líneas'}</button><button type="button" data-big-view="scatter" aria-pressed="${bigState.view==='scatter'}">Scatterplot</button><button type="button" data-big-view="heat" aria-pressed="${bigState.view==='heat'}">${isEN()?'Heat map':'Mapa de calor'}</button></div>${plan?transformationControls('big-transform',plan)+chartRangeCtl():''}${bigState.view==='heat'?`<div id="big-heat"></div>`:bigState.view==='scatter'?`<div class="sub">${isEN()?'Select two series: first on X, second on Y.':'Selecciona dos series: la primera en X y la segunda en Y.'}</div><button type="button" class="btn ghost" id="big-swap">${isEN()?'Swap axes':'Intercambiar ejes'}</button><div class="chart" id="big-scatter"></div>`:`<div class="chart" id="big-chart"></div>`}<figcaption class="src">${bigState.view==='heat'?'Fuente: BBVA Research e INE':'Fuente: BBVA Research'}</figcaption><div class="figure-csv-footer"><button type="button" class="btn ghost csv-action" id="big-csv" disabled>${isEN()?'Download CSV':'Descargar CSV'}</button></div></figure>`:`<p class="note">${isEN()?'Data are not available yet.':'Datos pendientes de incorporación.'}</p>`}</div>`;
+ panel.innerHTML=`<div class="sechead"><h2>Big Data</h2>${bigState.view==='heat'?rangeCtl():''}</div><div class="bbwrap ${bigState.view==='heat'?'bigheat-layout':''}"><aside class="bbside" aria-label="${isEN()?'Select series':'Seleccionar series'}">${sectionSearch('big-search')}${bigTotalControls(totals)}<div class="bbgrp"><span class="picklab">${isEN()?'Selected series':'Series seleccionadas'} (${bigState.selected.length}/4)</span>${controls}<div class="chips">${selected||`<span class="note">${isEN()?'No series selected':'No hay series seleccionadas'}</span>`}</div></div></aside>${entries.length?`<figure class="fig" style="margin:0;min-width:0"><div class="big-title"><h3>${chartCountryPrefix()}${esc(title)}</h3><div class="sub">${bigState.view==='heat'?(isEN()?'The full consumption table is shown automatically.':'La tabla completa de consumo se muestra automáticamente.'):(units.length?esc((isEN()?'Units: ':'Unidades: ')+units.join(' · ')):'')}</div></div><div class="seg" role="group" aria-label="${isEN()?'View':'Vista'}"><button type="button" data-big-view="chart" aria-pressed="${bigState.view==='chart'}">${isEN()?'Line chart':'Gráfico de líneas'}</button><button type="button" data-big-view="scatter" aria-pressed="${bigState.view==='scatter'}">Scatterplot</button><button type="button" data-big-view="heat" aria-pressed="${bigState.view==='heat'}">${isEN()?'Heat map':'Mapa de calor'}</button></div>${plan?transformationControls('big-transform',plan)+chartRangeCtl():''}${bigState.view==='heat'?`<div id="big-heat"></div>`:bigState.view==='scatter'?`<div class="sub">${isEN()?'Select two series: first on X, second on Y.':'Selecciona dos series: la primera en X y la segunda en Y.'}</div><button type="button" class="btn ghost" id="big-swap">${isEN()?'Swap axes':'Intercambiar ejes'}</button><div class="chart" id="big-scatter"></div>`:`<div class="chart" id="big-chart"></div>`}<figcaption class="src">${bigState.view==='heat'?'Fuente: BBVA Research e INE':'Fuente: BBVA Research'}</figcaption><div class="figure-csv-footer"><button type="button" class="btn ghost csv-action" id="big-csv" disabled>${isEN()?'Download CSV':'Descargar CSV'}</button></div></figure>`:`<p class="note">${isEN()?'Data are not available yet.':'Datos pendientes de incorporación.'}</p>`}</div>`;
  bindRange();
  const catalogDisclosure=document.getElementById('big-catalog');
  const list=document.getElementById('big-series-field');
