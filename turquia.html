@@ -754,6 +754,23 @@ function axisTickDecimals(ticks){
   const step=Math.abs(ticks[1]-ticks[0]);
   return step.toFixed(10).replace(/0+$/,'').split('.')[1]?.length||0;
 }
+function compactChartNumber(value, digits, step){
+  const magnitude=Math.abs(value);
+  if(magnitude<1_000) return fmtN(value,digits);
+  const [scale,suffix]=magnitude>=1e12 ? [1e12,isEN()?'T':'B']
+    : magnitude>=1e9 ? [1e9,isEN()?'B':'mil M']
+    : magnitude>=1e6 ? [1e6,'M'] : [1e3,'k'];
+  const precision=step>0 ? axisTickDecimals([0,step/scale]) : 2;
+  const number=new Intl.NumberFormat(isEN()?'en-GB':'es-ES',{
+    maximumFractionDigits:precision,useGrouping:false
+  }).format(value/scale);
+  return number+' '+suffix;
+}
+function chartAxisLabels(ticks){
+  const digits=axisTickDecimals(ticks);
+  const step=Math.abs(ticks[1]-ticks[0]);
+  return ticks.map(value=>compactChartNumber(value||0,digits,step));
+}
 function timeTicks(t0,t1,w){ const yrs=(t1-t0)/3.156e10; const out=[]; const maxT=Math.max(2,Math.floor(w/80));
   if(yrs>2.2){ const y0=new Date(t0).getUTCFullYear()+1, y1=new Date(t1).getUTCFullYear(); let st=1; while((y1-y0+1)/st>maxT) st++; for(let y=y0;y<=y1;y+=st) out.push([Date.UTC(y,0,1),String(y)]); }
   else { const d=new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+1); const months=[]; while(d.getTime()<=t1){ months.push(d.getTime()); d.setUTCMonth(d.getUTCMonth()+1);} let st=1; while(months.length/st>maxT) st++;
@@ -764,7 +781,7 @@ function formatBigPercent(v){return (v>0?'+':'')+fmtN(v*100,1)+'%';}
 function chartReading(id,value,percentScale){
   const series=S()[id];
   if(percentScale) return {value:formatBigPercent(value),unit:''};
-  return {value:fmtN(value,decimals(series)),unit:L10(unitLabel(series.unit||''))};
+  return {value:compactChartNumber(value,decimals(series)),unit:L10(unitLabel(series.unit||''))};
 }
 function chartReadingMarkup({value,unit}){
   return `${esc(value)}${unit?` <small>${esc(unit)}</small>`:''}`;
@@ -869,9 +886,8 @@ function drawChart(host, cfg){
   const alignedTicks=cfg.alignAxes&&hasLeft&&hasRight?alignedAxisTicks(rightLow,rightHigh,ticks.length-1):null;
   const rightTicks=alignedTicks||(hasRight?niceTicks(rightLow,rightHigh,tickCount):[0,1]);
   const rlo=rightTicks[0], rhi=rightTicks.at(-1);
-  const leftDecimals=axisTickDecimals(ticks), rightDecimals=axisTickDecimals(rightTicks);
-  const leftLabels=ticks.map(v=>cfg.percentScale?formatBigPercent(v):fmtN(v||0,leftDecimals));
-  const rightLabels=rightTicks.map(v=>fmtN(v||0,rightDecimals));
+  const leftLabels=cfg.percentScale?ticks.map(formatBigPercent):chartAxisLabels(ticks);
+  const rightLabels=chartAxisLabels(rightTicks);
   const axisPadding=(labels,minimum)=>Math.min(W/3,Math.max(minimum,16+7*Math.max(...labels.map(label=>label.length))));
   const padL=hasLeft?axisPadding(leftLabels,cfg.percentScale?64:50):16;
   const padR=hasRight?axisPadding(rightLabels,52):16;
@@ -977,9 +993,10 @@ function drawYearOverlay(host, id,start=cutoff()){
   const col=['--faint','--s4','--s3','--s1'].slice(-yrs.length);
   const sub=yrs.map(y=>data.filter(o=>o[0].startsWith(y)));
   const vals=sub.flat().map(o=>o[1]); const ticks=niceTicks(Math.min(0,...vals),Math.max(0,...vals),5); const lo=ticks[0],hi=ticks[ticks.length-1];
+  const labels=chartAxisLabels(ticks);
   const x=m=>padL+(m-1)/11*(W-padL-padR), y=v=>padT+(hi-v)/(hi-lo)*(H-padT-padB);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.label)} por año">`;
-  ticks.forEach(v=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${y(v)+4}" text-anchor="end">${fmtN(v,1)}</text>`);
+  ticks.forEach((v,i)=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${y(v)+4}" text-anchor="end">${labels[i]}</text>`);
   for(let m=1;m<=12;m++) if(W>420||m%2) g+=`<text x="${x(m)}" y="${H-6}" text-anchor="middle">${MES[m-1]}</text>`;
   sub.forEach((d,i)=>{ const p=d.map((o,j)=>(j?'L':'M')+x(+o[0].slice(5,7)).toFixed(1)+','+y(o[1]).toFixed(1)).join(''); g+=`<path d="${p}" fill="none" stroke="${css(col[i])}" stroke-width="${i===sub.length-1?2.5:1.8}"/>`;
     const L=d[d.length-1]; if(L) g+=`<circle cx="${x(+L[0].slice(5,7))}" cy="${y(L[1])}" r="3.5" fill="${css(col[i])}" stroke="${css('--surface')}" stroke-width="2"/>`; });
@@ -1835,16 +1852,19 @@ function bindScatterCsv(host,name,{pts,f,X,Y}){
 }
 function drawScatter(host,pts,f,X,Y,fit,trail=false,height){
   bindChartSources(host,[X,Y]);
-  const W=Math.max(280,host.clientWidth), H=height??Math.min(460,Math.max(300,W*0.62)), padL=50,padR=16,padT=16,padB=42;
+  const W=Math.max(280,host.clientWidth), H=height??Math.min(460,Math.max(300,W*0.62)), padT=16,padB=42;
   if(pts.length<2){ host.innerHTML='<p class="note">Sin datos en este periodo.</p>'; tr(host); return; }
   const xt=niceTicks(Math.min(...pts.map(p=>p.x)),Math.max(...pts.map(p=>p.x)),W<500?4:6), yt=niceTicks(Math.min(...pts.map(p=>p.y)),Math.max(...pts.map(p=>p.y)),5);
+  const xLabels=chartAxisLabels(xt), yLabels=chartAxisLabels(yt);
+  const padL=Math.min(W/3,Math.max(50,16+7*Math.max(...yLabels.map(label=>label.length))));
+  const padR=Math.max(16,4+4*xLabels.at(-1).length);
   const x0=xt[0],x1=xt[xt.length-1],y0=yt[0],y1=yt[yt.length-1];
   const sx=v=>padL+(v-x0)/(x1-x0)*(W-padL-padR), sy=v=>padT+(y1-v)/(y1-y0)*(H-padT-padB);
   const dx=decimals(X), dy=decimals(Y), surf=css('--surface'), c1=css('--s1');
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(Y.label)} / ${esc(X.label)}">`;
-  yt.forEach(v=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${sy(v)+4}" text-anchor="end">${fmtN(v,Math.abs(yt[1]-yt[0])<1?1:0)}</text>`);
+  yt.forEach((v,i)=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${sy(v)+4}" text-anchor="end">${yLabels[i]}</text>`);
   if(x0<0&&x1>0) g+=`<line x1="${sx(0)}" x2="${sx(0)}" y1="${padT}" y2="${H-padB}" stroke="${css('--chart-zero')}"/>`;
-  xt.forEach(v=>g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${H-padB}" y2="${H-padB+4}" stroke="${css('--chart-zero')}"/><text x="${sx(v)}" y="${H-padB+16}" text-anchor="middle">${fmtN(v,Math.abs(xt[1]-xt[0])<1?1:0)}</text>`);
+  xt.forEach((v,i)=>g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${H-padB}" y2="${H-padB+4}" stroke="${css('--chart-zero')}"/><text x="${sx(v)}" y="${H-padB+16}" text-anchor="middle">${xLabels[i]}</text>`);
   g+=`<text x="${(padL+W-padR)/2}" y="${H-4}" text-anchor="middle" style="fill:${css('--ink')}">${esc(X.label)} (${esc(X.unit)})</text>`;
   const F=fit||{}; const stroke=css('--s2');
   if(F.kind==='lin'&&F.lin){ const L=F.lin; g+=`<line x1="${sx(x0)}" y1="${sy(L.a+L.b*x0)}" x2="${sx(x1)}" y2="${sy(L.a+L.b*x1)}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="5 4" clip-path="url(#sclip)"/>`; }
@@ -1864,7 +1884,7 @@ function drawScatter(host,pts,f,X,Y,fit,trail=false,height){
   const move=ev=>{ const r=svg.getBoundingClientRect(); const mx=(ev.clientX-r.left)*W/r.width, my=(ev.clientY-r.top)*H/r.height;
     let best=null,bd=Infinity; pts.forEach(p=>{ const dd=(sx(p.x)-mx)**2+(sy(p.y)-my)**2; if(dd<bd){bd=dd;best=p;} }); if(!best||bd>900){ tip.hidden=true; hl.innerHTML=''; return; }
     hl.innerHTML=`<circle cx="${sx(best.x)}" cy="${sy(best.y)}" r="7" fill="none" stroke="${css('--ink')}" stroke-width="1.5"/>`;
-    tip.innerHTML=`<b>${fmtDate(best.d,f)}</b><div><span>${esc(X.label)}</span><span>${fmtN(best.x,dx)}</span></div><div><span>${esc(Y.label)}</span><span>${fmtN(best.y,dy)}</span></div>`; tr(tip); tip.hidden=false;
+    tip.innerHTML=`<b>${fmtDate(best.d,f)}</b><div><span>${esc(X.label)}</span><span>${compactChartNumber(best.x,dx)}</span></div><div><span>${esc(Y.label)}</span><span>${compactChartNumber(best.y,dy)}</span></div>`; tr(tip); tip.hidden=false;
     const hw=host.clientWidth, tw=tip.offsetWidth, px=sx(best.x)*r.width/W; tip.style.left=Math.max(0,Math.min(hw-tw,px+14))+'px'; tip.style.top=Math.max(0,sy(best.y)*r.height/H-60)+'px'; };
   svg.addEventListener('pointermove',move); svg.addEventListener('pointerdown',move); svg.addEventListener('pointerleave',()=>{tip.hidden=true; hl.innerHTML='';});
   // y-axis label as HTML above the plot keeps it readable on narrow screens
@@ -1977,7 +1997,7 @@ function scatterControls(plan){
 function renderScatterStats(host,points,fit){
   const {pts,f,X,Y}=points;
   const en=isEN();
-  const n=(value,digits=2)=>Number.isFinite(value)?fmtN(value,digits):'–';
+  const n=(value,digits=2)=>Number.isFinite(value)?compactChartNumber(value,digits):'–';
   const metrics=[['Observaciones',n(pts.length,0)],['Correlación',n(fit.lin?.r)]];
   if(fit.kind==='lin') metrics.push(['Ordenada en el origen',n(fit.lin?.a,3)],['Pendiente (MCO)',n(fit.lin?.b,3)],['R²',n(fit.lin?.r**2)]);
   if(fit.kind==='quad') metrics.push(['Ordenada en el origen',n(fit.q?.c[0],3)],['Término lineal',n(fit.q?.c[1],3)],
@@ -2390,7 +2410,7 @@ function drawBoard(plots,start){
       const mean=+stats.mean, sd=+stats.sd, last=S()[line.id].data.filter(([day,value])=>Number.isFinite(value)&&ts(day)>=start&&ts(day)<=upperCutoff()).at(-1)[1];
       const digits=Math.abs(mean)>=1000?0:Math.abs(mean)>=100?1:2, z=(last-mean)/sd;
       key.style.setProperty('--band-color',css(line.color));
-      key.innerHTML=`<span><i class="band-swatch mean"></i>${isEN()?'Mean':'Media'} ${fmtN(mean,digits)}</span><span><i class="band-swatch one"></i>±1σ ${fmtN(mean-sd,digits)} – ${fmtN(mean+sd,digits)}</span><span><i class="band-swatch two"></i>±2σ ${fmtN(mean-2*sd,digits)} – ${fmtN(mean+2*sd,digits)}</span><span data-band-z>${isEN()?'Latest':'Último'}: ${z>=0?'+':'−'}${fmtN(Math.abs(z),1)}σ</span>`;
+      key.innerHTML=`<span><i class="band-swatch mean"></i>${isEN()?'Mean':'Media'} ${compactChartNumber(mean,digits)}</span><span><i class="band-swatch one"></i>±1σ ${compactChartNumber(mean-sd,digits)} – ${compactChartNumber(mean+sd,digits)}</span><span><i class="band-swatch two"></i>±2σ ${compactChartNumber(mean-2*sd,digits)} – ${compactChartNumber(mean+2*sd,digits)}</span><span data-band-z>${isEN()?'Latest':'Último'}: ${z>=0?'+':'−'}${fmtN(Math.abs(z),1)}σ</span>`;
     });
     const end=upperCutoff();
     bindSeriesCsv(h,'blackboard',ids.map(id=>({...S()[id],data:S()[id].data.filter(([day])=>ts(day)>=start&&ts(day)<=end)})));
@@ -2460,7 +2480,7 @@ function drawHeatBoard(host,ids,start){
   const yearGroups=[]; dates.forEach(d=>{const y=d.slice(0,4),last=yearGroups[yearGroups.length-1];if(last&&last[0]===y)last[1]++;else yearGroups.push([y,1]);});
   const heatType=src=>{const label=String(src.label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const unit=String(src.unit||'').toLowerCase();const tr=String(src.transform||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const rate=['mom','qoq','yoy'].includes(bb.tr)||/%|percent|porcentaje/.test(unit)||/year.on.year|interanual|variacion|variation|growth|crecimiento|percent change|cambio|yoy|qoq|a\/a|t\/t/.test(label+' '+tr);if(/inflation|inflacion|breakeven/.test(label))return 'inflation';if(rate&&/cpi|ipc|ppi|pce price|price index|indice de precios|deflator|deflactor|import prices|precios de importacion/.test(label))return 'inflation';if(rate&&/gdp|pib|consumption|consumo|production|produccion|industrial|actividad|activity|sales|ventas|employment|empleo/.test(label))return 'growth';return 'other';};
   const heatBlue=(r,v,z)=>{const type=heatType(r.src);const directed=type==='growth'?-z:z;let a=Math.max(0,Math.min(1,(directed+2)/4));if(type==='growth'&&bb.tr!=='z'&&v<0)a=Math.max(a,.85);const stops=[[181,220,238],[132,186,229],[79,138,195],[41,90,154],[16,42,96],[6,22,62]];const step=a*(stops.length-1),index=Math.min(stops.length-2,Math.floor(step)),t=step-index,rgb=stops[index].map((c,i)=>Math.round(c+(stops[index+1][i]-c)*t));return `rgb(${rgb.join(',')})`;};
-  const cell=(r,date)=>{if(!r.map.has(date))return `<td class="bbmissing ${date!==dates[0]&&date.slice(5,7)==='01'?'heat-year-start':''}" title="Sin datos"></td>`;const v=r.map.get(date),z=standardize(r,v),color=heatBlue(r,v,z),txt=`${r.src.label} · ${date} · ${v.toLocaleString('es-ES',{maximumFractionDigits:2})} ${r.src.unit} · z=${z.toFixed(2)}`;return `<td class="${date!==dates[0]&&date.slice(5,7)==='01'?'heat-year-start':''}" style="background:${color}" title="${esc(txt)}" aria-label="${esc(txt)}"></td>`;};
+  const cell=(r,date)=>{if(!r.map.has(date))return `<td class="bbmissing ${date!==dates[0]&&date.slice(5,7)==='01'?'heat-year-start':''}" title="Sin datos"></td>`;const v=r.map.get(date),z=standardize(r,v),color=heatBlue(r,v,z),txt=`${r.src.label} · ${date} · ${compactChartNumber(v,2)} ${r.src.unit} · z=${z.toFixed(2)}`;return `<td class="${date!==dates[0]&&date.slice(5,7)==='01'?'heat-year-start':''}" style="background:${color}" title="${esc(txt)}" aria-label="${esc(txt)}"></td>`;};
   const period=freq==='Q'?(en?'Quarterly':'Trimestral'):(en?'Monthly':'Mensual');
   const colors=en?'Dark blue: high inflation or low growth; other series: higher values darker · white: missing data':
     'Azul oscuro: inflación alta o crecimiento bajo; otras series: valores altos más oscuros · blanco: sin datos';
