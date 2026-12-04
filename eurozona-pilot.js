@@ -3,9 +3,8 @@
   if (!section) return;
   const status = document.getElementById('eurostat-pilot-status');
   const grid = document.getElementById('eurostat-pilot-grid');
-  const header = section.querySelector('.pilot-header h3');
-  const description = section.querySelector('.pilot-header p');
-  const snapshotLink = section.querySelector('.pilot-header>a');
+  const dataDate = document.getElementById('eurozone-data-date');
+  const snapshotLink = document.getElementById('eurozone-snapshot-link');
   const copy = document.getElementById('country-placeholder-copy');
   const countryPanel = section.parentElement;
   const rangeControl = document.getElementById('eurozone-chart-range');
@@ -21,6 +20,14 @@
   const frequencies = { Diaria: 'D', Semanal: 'W', Mensual: 'M', Trimestral: 'Q', Anual: 'A' };
   const snapshots = {};
   let selectedRange = '4a';
+  const customRange = {};
+  try {
+    const saved = localStorage.getItem('mme-range');
+    if (saved === 'custom' || DashboardChartRange.presets.includes(saved)) selectedRange = saved;
+    Object.assign(customRange, JSON.parse(localStorage.getItem('mme-custom-range') || '{}'));
+  } catch {}
+  let charts = [];
+  let visibleDates;
   const lang = () => document.documentElement.lang === 'en' ? 'en' : 'es';
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
@@ -35,55 +42,86 @@
     copy.hidden = false;
     copy.textContent = messages[country] || '';
     section.hidden = true;
-    rangeControl.hidden = true;
     countryPanel.classList.remove('chart-view');
   }
 
+  function showMessage(message) {
+    grid.replaceChildren();
+    rangeControl.replaceChildren();
+    dataDate.hidden = true;
+    snapshotLink.hidden = true;
+    status.hidden = false;
+    status.textContent = message;
+  }
+
   function render() {
+    charts = [];
     const selected = document.querySelector('#euro-country-nav button[aria-pressed="true"]')?.dataset.country || 'eurozone';
     const language = lang(), en = language === 'en';
     copy.hidden = true;
-    if (selected === 'eurozone') {
-      section.hidden = false;
-      countryPanel.classList.add('chart-view');
-      const snapshot = snapshots.eurozone;
-      if (snapshot === undefined) return;
-      header.textContent = en ? 'Macroeconomic indicators · Eurostat pilot' : 'Indicadores macroeconómicos · piloto Eurostat';
-      description.textContent = en ? 'Official series fetched from Eurostat API. This pilot is separate from the published dashboard data.' : 'Series oficiales descargadas del API de Eurostat. Este piloto aún no forma parte de los datos publicados del dashboard.';
-      snapshotLink.href = 'drive_ingestion/snapshots/eurozone-eurostat-pilot.json';
-      snapshotLink.textContent = en ? 'View JSON snapshot' : 'Ver snapshot JSON';
-      if (!snapshot) {
-        status.textContent = en ? 'Could not load Eurostat data.' : 'No se pudieron cargar los datos de Eurostat.';
-        rangeControl.hidden = true;
-        return;
-      }
-      drawSnapshot(snapshot, 'Eurostat', countryNames[selected][en ? 1 : 0], language);
-      return;
-    }
     if (selected === 'models') return;
-    const country = snapshots.national?.countries?.[selected];
-    if (!country || country.status !== 'ok') { showUnavailable(selected, language); return; }
     section.hidden = false;
     countryPanel.classList.add('chart-view');
-    header.textContent = en ? `${countryNames[selected][1]} · national HICP` : `${countryNames[selected][0]} · IPCH nacional`;
-    description.textContent = en ? 'National statistical institute series fetched from its public API. Definitions and publication dates can differ from Eurostat.' : 'Serie del instituto estadístico nacional descargada de su API pública. La definición y la fecha de publicación pueden diferir de Eurostat.';
-    snapshotLink.href = 'drive_ingestion/snapshots/eurozone-national.json';
-    snapshotLink.textContent = en ? 'View JSON snapshot' : 'Ver snapshot JSON';
-    drawSnapshot({ series: country.series, origen: snapshots.national.origen }, selected === 'france' ? 'INSEE' : 'CBS', countryNames[selected][en ? 1 : 0], language);
-  }
-
-  function drawSnapshot(snapshot, sourceName, countryName, language) {
-    const engine = chartEngineFrame.contentWindow;
-    grid.replaceChildren();
-    if (typeof engine?.drawEurozoneSeries !== 'function') {
-      status.textContent = language === 'en' ? 'Could not load the charts.' : 'No se pudieron cargar las gráficas.';
-      rangeControl.hidden = true;
+    if (selected === 'eurozone') {
+      const snapshot = snapshots.eurozone;
+      if (snapshot === undefined) {
+        showMessage(en ? 'Loading data…' : 'Cargando datos…');
+        return;
+      }
+      if (!snapshot) {
+        showMessage(en ? 'Could not load Eurostat data.' : 'No se pudieron cargar los datos de Eurostat.');
+        return;
+      }
+      drawSnapshot(snapshot, 'Eurostat', countryNames[selected][en ? 1 : 0], language, 'eurozone-eurostat-pilot.json');
       return;
     }
-    const rows = Object.entries(snapshot.series || {});
-    rangeControl.hidden = false;
-    rangeControl.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.range === selectedRange)));
-    for (const [id, series] of rows) {
+    if (snapshots.national === undefined) {
+      showMessage(en ? 'Loading data…' : 'Cargando datos…');
+      return;
+    }
+    const country = snapshots.national?.countries?.[selected];
+    if (!country || country.status !== 'ok') { showUnavailable(selected, language); return; }
+    drawSnapshot({ series: country.series, origen: snapshots.national.origen }, selected === 'france' ? 'INSEE' : 'CBS',
+      countryNames[selected][en ? 1 : 0], language, 'eurozone-national.json');
+  }
+
+  function drawSnapshot(snapshot, sourceName, countryName, language, snapshotFile) {
+    const engine = chartEngineFrame.contentWindow;
+    const en = language === 'en';
+    if (typeof engine?.drawEurozoneSeries !== 'function') {
+      showMessage(en ? 'Could not load the charts.' : 'No se pudieron cargar las gráficas.');
+      return;
+    }
+    const rows = Object.entries(snapshot.series || {}).map(([id, series]) => ({
+      id, series, data: (series.observaciones || []).filter(row => Array.isArray(row) && Number.isFinite(row[1])),
+    }));
+    const coverage = DashboardChartRange.coverageOf(rows, customRange);
+    if (!coverage.first) {
+      showMessage(en ? 'No dates available' : 'No hay fechas disponibles');
+      return;
+    }
+    const refreshed = snapshot.origen?.actualizado_utc?.slice(0, 10);
+    dataDate.hidden = !refreshed;
+    dataDate.textContent = refreshed ? `${en ? 'Data as of' : 'Datos a'} ${refreshed}` : '';
+    snapshotLink.href = `drive_ingestion/snapshots/${snapshotFile}`;
+    snapshotLink.hidden = false;
+    status.hidden = true;
+    visibleDates = DashboardChartRange.datesShown(coverage, selectedRange);
+    rangeControl.innerHTML = DashboardChartRange.render(coverage, selectedRange, { language });
+    DashboardChartRange.bind(rangeControl, {
+      coverage, language,
+      select(range, dates) {
+        selectedRange = range;
+        if (dates) Object.assign(customRange, dates);
+        try {
+          localStorage.setItem('mme-range', selectedRange);
+          if (dates) localStorage.setItem('mme-custom-range', JSON.stringify(customRange));
+        } catch {}
+        render();
+      },
+    });
+    grid.replaceChildren();
+    for (const { id, series, data } of rows) {
       const title = series.translations?.[language]?.titulo_serie || series.titulo_serie || id;
       const note = series.translations?.[language]?.subtitulo_descripcion || series.subtitulo_descripcion || '';
       const source = /^https:\/\//i.test(series.source_url || '') ? series.source_url : '#';
@@ -98,17 +136,21 @@
       card.className = 'fig editorial-card';
       card.innerHTML = `${heading}<div class="legend"><span><i style="background:var(--s1)"></i>${escapeHtml(chartTitle)}</span></div><div class="chart"></div><figcaption class="src">${language === 'en' ? 'Source: ' : 'Fuente: '}<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">${escapeHtml(series.fuente || sourceName)}</a></figcaption>`;
       grid.append(card);
-      engine.drawEurozoneSeries(card.querySelector('.chart'), id, {
-        data: (series.observaciones || []).filter(row => Array.isArray(row) && Number.isFinite(row[1])),
-        label: title,
-        freq,
-        unit: series.unidad,
-        transform: series.transformacion_y_calculo,
-        source: series.fuente || sourceName,
-        link: source === '#' ? '' : source,
-      }, language, selectedRange);
+      charts.push({
+        host: card.querySelector('.chart'), id,
+        series: {
+          data, label: title, freq, unit: series.unidad, transform: series.transformacion_y_calculo,
+          source: series.fuente || sourceName, link: source === '#' ? '' : source,
+        },
+      });
     }
-    status.textContent = language === 'en' ? `Loaded ${rows.length} series · snapshot ${snapshot.origen?.actualizado_utc || ''}` : `${rows.length} series cargadas · snapshot ${snapshot.origen?.actualizado_utc || ''}`;
+    redrawCharts();
+  }
+
+  function redrawCharts() {
+    const engine = chartEngineFrame.contentWindow;
+    const language = lang();
+    for (const { host, id, series } of charts) engine.drawEurozoneSeries(host, id, series, language, visibleDates);
   }
 
   const engineReady = typeof chartEngineFrame.contentWindow?.drawEurozoneSeries === 'function'
@@ -120,10 +162,6 @@
     engineReady,
   ]).then(([eurozone, national]) => { snapshots.eurozone = eurozone; snapshots.national = national; render(); });
   let resizeTimer;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
-  document.querySelectorAll('#eurozone-chart-range button').forEach(button => button.addEventListener('click', () => {
-    selectedRange = button.dataset.range;
-    render();
-  }));
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(redrawCharts, 150); });
   document.querySelectorAll('[data-lang], #euro-country-nav button').forEach(button => button.addEventListener('click', () => setTimeout(render, 0)));
 })();

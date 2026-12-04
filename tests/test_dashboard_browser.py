@@ -542,9 +542,9 @@ class DashboardBrowserTests(unittest.TestCase):
                 self.assertEqual(len({round(box['x']) for box in boxes}), columns)
                 self.assertEqual(sum(abs(box['y'] - boxes[0]['y']) < 1 for box in boxes), columns)
 
-        expect(page.locator('#eurozone-chart-range [data-range="4a"]')).to_have_attribute('aria-pressed', 'true')
-        page.locator('#eurozone-chart-range [data-range="6m"]').click()
-        expect(page.locator('#eurozone-chart-range [data-range="6m"]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#eurozone-chart-range [data-r="4a"]')).to_have_attribute('aria-pressed', 'true')
+        page.locator('#eurozone-chart-range [data-r="6m"]').click()
+        expect(page.locator('#eurozone-chart-range [data-r="6m"]')).to_have_attribute('aria-pressed', 'true')
         cards.first.locator('.chart svg #hit').hover()
         expect(cards.first.locator('.chart .tip')).to_be_visible()
         with page.expect_download() as download:
@@ -560,6 +560,44 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(cards.first.locator('.sub')).to_have_text('% y/y · monthly')
         expect(cards.first.locator('figcaption a')).to_contain_text('INSEE')
         expect(cards.first.locator('.chart svg')).to_be_visible()
+
+    def test_eurozone_overview_uses_the_dashboard_date_controls(self):
+        page = self.start_page(viewport={'width': 1180, 'height': 900})
+        page.goto(f'{ORIGIN}/eurozona.html?lang=en')
+        overview = page.locator('#eurozone-pilot .sechead')
+        expect(overview.get_by_role('heading', name='Overview')).to_be_visible()
+        expect(overview.locator('.kicker')).to_have_text(re.compile(r'^Data as of \d{4}-\d{2}-\d{2}$'))
+        labels = overview.locator('.date-coverage span')
+        expect(labels.nth(0)).to_contain_text('Shown')
+        expect(labels.nth(1)).to_contain_text('Data available')
+        expect(overview.locator('.seg button')).to_have_text(['6 months', '1 year', '4 years', 'All'])
+        dates = overview.locator('.chart-date-range')
+        dates.get_by_text('Choose dates').click()
+        start = dates.get_by_label('From')
+        end = dates.get_by_label('To')
+        start.fill('2025-01-01')
+        end.fill('2025-06-01')
+        expect(end).to_be_focused()
+        expect(labels.nth(0)).to_have_text('Shown 1 Jan 2025 – 1 Jun 2025')
+        end.fill('2024-12-01')
+        expect(dates.get_by_role('alert')).to_contain_text('chronological order')
+        expect(labels.nth(0)).to_have_text('Shown 1 Jan 2025 – 1 Jun 2025')
+
+        page.set_viewport_size({'width': 390, 'height': 900})
+        expect(dates.locator('form')).to_be_visible()
+        fields = dates.locator('form').bounding_box()
+        self.assertLessEqual(fields['x'] + fields['width'], 390)
+        end.fill('2025-05-01')
+        chart = page.locator('#eurostat-pilot-grid figure').first
+        with page.expect_download() as download:
+            chart.get_by_role('button', name='Download CSV').click()
+        with download.value.path().open(encoding='utf-8-sig', newline='') as exported:
+            rows = list(csv.DictReader(exported))
+        self.assertEqual([row['Date'] for row in rows], ['2025-01-01', '2025-04-01'])
+
+        page.reload()
+        expect(labels.nth(0)).to_have_text('Shown 1 Jan 2025 – 1 May 2025')
+        expect(dates).to_have_attribute('data-custom', '')
 
     def test_ipi_csv_keeps_the_source_for_the_selected_series(self):
         page = self.start_page()

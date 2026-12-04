@@ -3,7 +3,7 @@
 <title>BBVA Research Monitor Macro España</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Lato:wght@400;700&display=swap">
-<link rel="stylesheet" href="dashboard-charts.css">
+<link rel="stylesheet" href="dashboard-charts.css?v=2">
 <style>
 /* Layout: masthead band → control row (tabs + data status) → responsive grids of chart figures.
    Palette and type follow the BBVA Research explorer (Electric Blue / Serene Blue / Midnight; Source Serif 4 + IBM Plex). */
@@ -46,13 +46,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .theme-subgroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 16px}
 main .wrap{padding-block:24px 48px}
 html:not([data-monitor="usa"]) main .wrap{padding-top:16px}
-.sechead{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:baseline;justify-content:space-between;margin-bottom:16px}
-h2{font-family:var(--serif);font-weight:600;font-size:clamp(22px,2.6vw,30px);line-height:1.15;margin:0;text-wrap:balance;color:var(--accent);max-width:34ch}
-.kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 h3{font-family:var(--sans);font-weight:600;font-size:13.5px;margin:0;text-wrap:balance;text-transform:uppercase;letter-spacing:.02em;color:var(--accent)}
-.custom-range{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
-.custom-range label{display:flex;align-items:center;gap:5px;min-width:0}
-.custom-range [role="alert"]{flex-basis:100%;margin:0}
 .transform-control option:disabled{color:var(--faint)}
 /* KPI tiles */
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 24px;margin-bottom:22px}
@@ -296,6 +290,7 @@ footer .stamp{display:block;margin-top:4px}
 <script id="embedded-data" type="application/json">__DATA__</script>
 <script src="series_transforms.js?v=10"></script>
 <script src="dashboard-chart-headings.js"></script>
+<script src="dashboard-chart-range.js"></script>
 <script>
 "use strict";
 /* English translations for the Spanish UI. Edit freely: keys are the Spanish text exactly as shown.
@@ -584,11 +579,10 @@ let DATA = { ...dashboardBase, series: { ...dashboardBase.series } };
 let SOURCE_NOTE = 'datos incrustados en la página';
 const S = () => DATA.series;
 const state = {tab:IS_EXTERNAL_MONITOR?'explorador':'resumen', range:'4a'};
-const RANGES=['6m','1a','4a','todo'];
+const {presets:RANGES,timestamp:ts,isoDay,todayInMadrid,validDay,monthLabels}=DashboardChartRange;
 const customRange={start:'',end:''};try{Object.assign(customRange,JSON.parse(localStorage.getItem('mme-custom-range')||'{}'))}catch(e){}
 let rangeCoverage;
-const MES_ES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'], MES_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const MES = new Proxy([],{get:(_,i)=>(isEN()?MES_EN:MES_ES)[i]});
+const MES=new Proxy([],{get:(_,i)=>monthLabels[LANG][i]});
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const COLORS = ['--s1','--s2','--s3','--s4'];
 const fmtN = (v,d=1) => v==null||isNaN(v)?'–':v.toLocaleString(isEN()?'en-GB':'es-ES',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
@@ -596,31 +590,7 @@ function decimals(s){ if(s.code==='D_DNBAF172'||s.unit==='Rate (fraction of 1)')
 function fmtDate(d,freq){ const y=d.slice(0,4), m=+d.slice(5,7);
   if(freq==='Q') return (isEN()?'Q':'T')+Math.ceil(m/3)+' '+y; if(freq==='D'||freq==='W') return (+d.slice(8,10))+' '+MES[m-1]+' '+y; if(freq==='A') return y; return MES[m-1]+' '+y; }
 function unitLabel(u){ return {'% a/a':'%','% PIB':'% PIB','pp':'pp','pb':'pb','M€':'M€','miles':'miles','índice':'','saldo':'','%':'%'}[u] ?? u; }
-const ts = d => Date.UTC(+d.slice(0,4), +d.slice(5,7)-1, +(d.slice(8,10)||1));
-const isoDay=value=>new Date(value).toISOString().slice(0,10);
-const todayInMadrid=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',dateStyle:'short'}).format();
-const validDay=day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&isoDay(ts(day))===day;
-function coverageOf(series,today=todayInMadrid()){
-  const histories=series.filter(s=>s?.data?.length).map(s=>s.data);
-  const observed=([day,value])=>day<=today&&Number.isFinite(value);
-  const first=histories.map(data=>data.find(observed)?.[0]).filter(Boolean).sort()[0];
-  const last=histories.map(data=>data.findLast(observed)?.[0]).filter(Boolean).sort().at(-1);
-  return {histories,first,last,today};
-}
-function useRangeCoverage(series){
-  rangeCoverage=coverageOf(series);
-  rangeCoverage.custom=effectiveCustomRange(rangeCoverage);
-}
-function hasRangeObservations(coverage,start,end){
-  return coverage.histories.some(data=>data.some(([day,value])=>day>=start&&day<=end&&Number.isFinite(value)));
-}
-function effectiveCustomRange(coverage,saved=customRange){
-  const {first,last}=coverage||{};
-  if(!first) return {};
-  const start=validDay(saved.start)&&saved.start>first?saved.start:first;
-  const end=validDay(saved.end)&&saved.end<last?saved.end:last;
-  return start<=end&&hasRangeObservations(coverage,start,end)?{start,end}:{start:first,end:last};
-}
+function useRangeCoverage(series){ rangeCoverage=DashboardChartRange.coverageOf(series,customRange); }
 function heatRangeActive(){return state.tab==='explorador'&&bb.mode==='heat';}
 function heatSelectedRange(){return ['1a','3a','4a'].includes(bb.heatRange)?bb.heatRange:'4a';}
 function cutoff(anchor=rangeCoverage?.last?ts(rangeCoverage.last):lastDateAll(),range=heatRangeActive()?heatSelectedRange():state.range){
@@ -628,11 +598,7 @@ function cutoff(anchor=rangeCoverage?.last?ts(rangeCoverage.last):lastDateAll(),
     const start=rangeCoverage?.custom.start;
     return start?ts(start):0;
   }
-  const months={'1m':1,'3m':3,'6m':6,'1a':12,'3a':36,'4a':48,'5a':60,'10a':120}[range];
-  if(!months) return 0;
-  const date=new Date(anchor), year=date.getUTCFullYear(), month=date.getUTCMonth()-months;
-  const daysInMonth=new Date(Date.UTC(year,month+1,0)).getUTCDate();
-  return Date.UTC(year,month,Math.min(date.getUTCDate(),daysInMonth));
+  return DashboardChartRange.presetStart(anchor,range);
 }
 function upperCutoff(){
   const end=!heatRangeActive()&&state.range==='custom'?rangeCoverage?.custom.end:null;
@@ -1017,72 +983,30 @@ const KPIS=[['pib_yoy',1,'actividad'],['pib_qoq',1,'actividad'],['paro_epa',-1,'
 
 /* -------------------------------------------------------------- views */
 const panel=document.getElementById('panel');
-function rangeButtons(selected,attribute,compact=false,choices=RANGES){
-  const en=isEN();
-  const names={todo:en?'All':'Todo','6m':en?'6 months':'6 meses',
-    '1a':en?'1 year':'1 año','3a':en?'3 years':'3 años','4a':en?'4 years':'4 años'};
-  return `<div class="seg" role="group" aria-label="${en?'Period':'Periodo'}">${choices.map(r=>{
-    const label=compact&&r!=='todo'?(en?r.replace('a','y'):r):names[r];
-    return `<button type="button" ${attribute}="${r}" aria-label="${names[r]}" aria-pressed="${selected===r}">${label}</button>`;
-  }).join('')}</div>`;
+function rangeControl(compact=false,showCoverage=true){
+  return DashboardChartRange.render(rangeCoverage,state.range,{language:LANG,compact:compact,showCoverage});
 }
-function rangeControl(selected,attribute,compact=false,showCoverage=true){
-  const {first,last,custom}=rangeCoverage||{}, en=isEN();
-  if(!first) return `<p class="note">${en?'No dates available':'No hay fechas disponibles'}</p>`;
-  const dates=selected==='custom'?custom:{start:isoDay(Math.max(ts(first),cutoff(ts(last),selected))),end:last};
-  const label=(start,end)=>`${fmtDate(start,'D')} – ${fmtDate(end,'D')}`;
-  const limits=`min="${first}" max="${last}" required`;
-  return `<div class="chart-range">${showCoverage?`<div class="date-coverage"><span><b>${en?'Shown':'En pantalla'}</b> ${label(dates.start,dates.end)}</span>
-    <span>${en?'Data available':'Datos disponibles'} ${label(first,last)}</span></div>`:''}
-    <div class="period-controls">${rangeButtons(selected,attribute,compact)}
-    <details class="chart-date-range"${selected==='custom'?' data-custom':''}><summary>${en?'Choose dates':'Elegir fechas'}</summary>
-    <form class="custom-range" novalidate><label>${en?'From':'Desde'} <input type="date" name="start" ${limits} value="${dates.start}"></label>
-    <label>${en?'To':'Hasta'} <input type="date" name="end" ${limits} value="${dates.end}"></label>
-    <p role="alert"></p></form></details></div></div>`;
-}
-const rangeCtl=()=>rangeControl(state.range,'data-r');
-const heatRangeCtl=()=>`<div class="chart-range"><div class="period-controls">${rangeButtons(heatSelectedRange(),'data-heat-range',true,['4a','3a','1a'])}</div></div>`;
-const chartRangeCtl=(showCoverage=true)=>heatRangeActive()?heatRangeCtl():rangeControl(state.range,'data-r',true,showCoverage);
-function bindPeriodControls(attribute,apply){
-  panel.querySelectorAll(`[${attribute}]`).forEach(button=>button.addEventListener('click',()=>{
-    const range=button.getAttribute(attribute);
-    apply(range);
-    panel.querySelector(`[${attribute}="${range}"]`)?.focus({preventScroll:true});
-  }));
-  panel.querySelectorAll('.custom-range').forEach(form=>{
-    const applyDates=()=>{
-      const start=form.elements.start.value,end=form.elements.end.value,error=form.querySelector('[role="alert"]');
-      if(!validDay(start)||!validDay(end)||start>end){
-        error.textContent=isEN()?'Enter two valid dates in chronological order.':'Introduce dos fechas válidas en orden cronológico.';
-        return;
-      }
-      if(start<rangeCoverage.first||end>rangeCoverage.last){
-        error.textContent=isEN()?'Choose dates within the available data range.':'Elige fechas dentro del intervalo disponible.';
-        return;
-      }
-      if(!hasRangeObservations(rangeCoverage,start,end)){
-        error.textContent=isEN()?'There are no observations between those dates.':'No hay observaciones entre esas fechas.';
-        return;
-      }
-      const focusedField=form.contains(document.activeElement)?document.activeElement.name:'';
-      Object.assign(customRange,{start,end});
-      try{localStorage.setItem('mme-custom-range',JSON.stringify(customRange));}catch(e){}
-      apply('custom');
-      const picker=panel.querySelector('.chart-date-range');
-      if(!picker) return;
-      picker.open=true;
-      if(focusedField) picker.querySelector('.custom-range').elements[focusedField]?.focus({preventScroll:true});
-    };
-    form.addEventListener('change',applyDates);
-    form.addEventListener('submit',event=>{event.preventDefault();applyDates();});
-  });
-}
+const rangeCtl=()=>rangeControl();
+const heatRangeCtl=()=>`<div class="chart-range"><div class="period-controls">${DashboardChartRange.buttons(
+  heatSelectedRange(),{language:LANG,attribute:'data-heat-range',compact:true,choices:['4a','3a','1a']}
+)}</div></div>`;
+const chartRangeCtl=(showCoverage=true)=>heatRangeActive()?heatRangeCtl():rangeControl(true,showCoverage);
 function bindRange(){
-  if(heatRangeActive()) bindPeriodControls('data-heat-range',range=>{bb.heatRange=range;saveBB();render();});
-  bindPeriodControls('data-r',range=>{
-    state.range=range;
-    try{localStorage.setItem('mme-range',range)}catch(e){}
-    render();
+  const heat=heatRangeActive();
+  DashboardChartRange.bind(panel,{
+    coverage:rangeCoverage,language:LANG,attribute:heat?'data-heat-range':'data-r',
+    select(range,dates){
+      if(heat){bb.heatRange=range;saveBB();}
+      else{
+        if(dates) Object.assign(customRange,dates);
+        state.range=range;
+        try{
+          localStorage.setItem('mme-range',range);
+          if(dates) localStorage.setItem('mme-custom-range',JSON.stringify(customRange));
+        }catch(e){}
+      }
+      render();
+    }
   });
 }
 function legendHTML(items,bars,showSingle=false){ if(items.length<(showSingle?1:2)) return ''; return `<div class="legend">${items.map(s=>`<span><i class="${bars&&bars.some(b=>b===s||b.name===s.name)?'bar':''}" style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join('')}</div>`; }
