@@ -496,6 +496,7 @@ class DashboardBrowserTests(unittest.TestCase):
         page.goto(f'{ORIGIN}/espana.html?lang=en')
         card = page.locator('.editorial-card').filter(has=page.get_by_role('heading', name='Spain · Unemployment rate (LFS)', exact=True))
         expect(card.locator('.sub')).to_have_text('% · quarterly')
+        expect(card.locator('.sub')).to_have_css('white-space', 'nowrap')
 
     def test_chart_galleries_use_the_editorial_card_design(self):
         for country, tab in (
@@ -530,6 +531,8 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(cards.first.locator('h3')).to_have_css('white-space', 'nowrap')
         expect(cards.locator('h3')).to_have_text(['Eurozone · Real GDP', 'Eurozone · Headline HICP', 'Eurozone · Unemployment rate'])
         expect(cards.locator('.sub')).to_have_text(['% q/q · quarterly', '% y/y · monthly', '% · monthly'])
+        expect(cards.nth(1).locator('.sub')).to_have_css('white-space', 'nowrap')
+        expect(cards.nth(1).locator('.sub')).to_have_attribute('title', re.compile('Annual inflation rate'))
         expect(cards.first.locator('figcaption a')).to_be_visible()
 
         for width, columns in ((1180, 3), (800, 2), (390, 1)):
@@ -788,11 +791,13 @@ class DashboardBrowserTests(unittest.TestCase):
         page.locator('[data-bbm=dual]').click()
         expect(page.locator('#bbchart [data-axis-tick=right]').first).to_be_visible()
         expect(page.locator('#bbchart [data-axis-label]')).to_have_count(0)
-        self.assertEqual(figure.locator('.sub').text_content(), 'Chained 2017 USD / Billions of USD / Index 2017=100 · trimestral / mensual')
+        expect(figure.locator('.sub')).to_have_text('Unidades mixtas · frecuencia mixta')
+        expect(figure.locator('.sub')).to_have_attribute('title', 'Chained 2017 USD / Billions of USD / Index 2017=100 · trimestral / mensual')
         expect(page.locator('#bbchart .chart-reading-label').first).to_contain_text('(eje izq.)')
         expect(page.locator('[data-bbax]')).to_have_count(0)
         page.locator('.bbsel .row').nth(2).locator('[data-bb-move="-1"]').click()
-        self.assertEqual(figure.locator('.sub').text_content(), 'Chained 2017 USD / Index 2017=100 / Billions of USD · trimestral / mensual')
+        expect(figure.locator('.sub')).to_have_text('Unidades mixtas · frecuencia mixta')
+        expect(figure.locator('.sub')).to_have_attribute('title', 'Chained 2017 USD / Index 2017=100 / Billions of USD · trimestral / mensual')
         self.assertRegex(figure.locator('h3').text_content(), r'^USA · Real GDP, Industrial Production Index & Personal Consumption Expenditures$')
         page.locator('.bbsel .row').nth(1).locator('[data-bb-move="1"]').click()
         # The scatterplot keeps the menus in the left panel too.
