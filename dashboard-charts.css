@@ -26,11 +26,6 @@ h2{font-family:var(--serif);font-weight:600;font-size:clamp(22px,2.6vw,30px);lin
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
 .legend i.bar{height:10px;width:10px;border-radius:2px}
-.legend .band-swatch{flex:none;height:10px;background:var(--band-color)}
-.legend .band-swatch.mean{height:0;border-top:2px dashed var(--band-color);background:none;border-radius:0}
-.legend .band-swatch.one{opacity:.34}
-.legend .band-swatch.two{opacity:.14}
-.band-note{margin:0 0 4px}
 .chart,.chart-plot,.bbmini-chart{position:relative;min-width:0;width:100%}
 .chart svg,.editorial-gallery>.editorial-card>svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text,.editorial-gallery>.editorial-card>svg text{font-family:var(--sans);font-size:11px;fill:var(--muted)}

@@ -734,7 +734,13 @@ function drawChart(host, cfg){
   const yR=v=>padT+(rhi-v)/((rhi-rlo)||1)*(H-padT-padB); const y=yL; const yOf=s=>s.right?yR:yL;
   const grid=css('--chart-grid'), rule=css('--chart-zero'), surf=css('--surface');
   const gridLine=(v,position)=>`<line x1="${padL}" x2="${W-padR}" y1="${position}" y2="${position}" stroke="${v===0?rule:grid}" stroke-width="${v===0?1.2:1}"/>`;
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.aria||'')}"${interactive?' tabindex="0"':''}>`;
+  let bandDescription='';
+  if(cfg.bands){
+    bandDescription=band
+      ? (isEN()?'Mean and bands of ±1σ and ±2σ over the selected period.':'Media y bandas de ±1σ y ±2σ en el periodo seleccionado.')
+      : (isEN()?'Not enough observations or variation to compute bands.':'No hay observaciones o variación suficientes para calcular las bandas.');
+  }
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.aria||'')}"${bandDescription?` aria-description="${esc(bandDescription)}"`: ''}${interactive?' tabindex="0"':''}>`;
   if(hasLeft){
     ticks.forEach((v,i)=>{ g+=`${gridLine(v,y(v))}<text data-axis-tick="left" x="${padL-8}" y="${y(v)+4}" text-anchor="end">${leftLabels[i]}</text>`; });
     if(cfg.axisLabels) g+=`<text data-axis-label="left" x="${padL-8}" y="12" text-anchor="end" style="fill:var(--chart-ink);font-weight:500">Izq.</text>`;
@@ -2231,29 +2237,18 @@ function drawBoard(plots,start){
   if(bbGallery()){
     const bands=bb.mode==='bands';
     lg.innerHTML='';
-    const note=bands?`<p class="note band-note">${isEN()?'Mean and bands of ±1σ and ±2σ over the selected period.':'Media y bandas de ±1σ y ±2σ en el periodo seleccionado.'}</p>`:'';
-    h.innerHTML=note+'<div class="bbmultiples editorial-gallery">'+lines.map((line,i)=>{
-      const s=S()[line.id], source=srcLine([line.id]);
-      const legend=bands?`<div class="legend band-key" data-band-key="${i}"></div>`
-        :legendHTML([{...line,name:L10(line.name)}],[],true);
+    h.innerHTML='<div class="bbmultiples editorial-gallery">'+lines.map((line,i)=>{
+      const s=S()[line.id], source=bands?'':srcLine([line.id]);
+      const legend=bands?'':legendHTML([{...line,name:L10(line.name)}],[],true);
+      const credit=bands
+        ? `<figcaption class="src" title="${esc(seriesSource(s.source))}">BBVA Research</figcaption>`
+        : source?`<figcaption class="src">${isEN()?'Source':'Fuente'}: ${source}</figcaption>`:'';
       return `<figure class="fig editorial-card bbmini">${galleryHeading(s.label,[s],autoSub(s))}
-        <div class="chart bbmini-chart" data-mini="${i}"></div>${legend}
-        ${source?`<figcaption class="src">${isEN()?'Source':'Fuente'}: ${source}</figcaption>`:''}</figure>`;
+        <div class="chart bbmini-chart" data-mini="${i}"></div>${legend}${credit}</figure>`;
     }).join('')+'</div>';
     lines.forEach((line,i)=>{
       const mini=h.querySelector(`[data-mini="${i}"]`);
       drawChart(mini,{lines:[line],aria:L10(line.name),height:200,zero:false,start,hoverOnly:true,bands,hideSourceDetails:true});
-      if(!bands) return;
-      const key=h.querySelector(`[data-band-key="${i}"]`), stats=mini.querySelector('.chart-bands')?.dataset;
-      if(!stats){ key.textContent=isEN()?'Not enough observations to compute bands.':'No hay observaciones suficientes para calcular las bandas.'; return; }
-      const mean=+stats.mean, sd=+stats.sd, last=S()[line.id].data.filter(([day,value])=>Number.isFinite(value)&&ts(day)>=start&&ts(day)<=upperCutoff()).at(-1)[1];
-      const digits=Math.abs(mean)>=1000?0:Math.abs(mean)>=100?1:2, z=(last-mean)/sd;
-      key.style.setProperty('--band-color',css(line.color));
-<!-- SPAIN-ONLY -->
-      key.innerHTML=`<span><i class="band-swatch mean"></i>${isEN()?'Mean':'Media'} ${fmtN(mean,digits)}</span><span><i class="band-swatch one"></i>±1σ ${fmtN(mean-sd,digits)} – ${fmtN(mean+sd,digits)}</span><span><i class="band-swatch two"></i>±2σ ${fmtN(mean-2*sd,digits)} – ${fmtN(mean+2*sd,digits)}</span><span data-band-z>${isEN()?'Latest':'Último'}: ${z>=0?'+':'−'}${fmtN(Math.abs(z),1)}σ</span>`;
-<!-- SPAIN-ELSE -->
-      key.innerHTML=`<span><i class="band-swatch mean"></i>${isEN()?'Mean':'Media'} ${compactChartNumber(mean,digits)}</span><span><i class="band-swatch one"></i>±1σ ${compactChartNumber(mean-sd,digits)} – ${compactChartNumber(mean+sd,digits)}</span><span><i class="band-swatch two"></i>±2σ ${compactChartNumber(mean-2*sd,digits)} – ${compactChartNumber(mean+2*sd,digits)}</span><span data-band-z>${isEN()?'Latest':'Último'}: ${z>=0?'+':'−'}${fmtN(Math.abs(z),1)}σ</span>`;
-<!-- SPAIN-END -->
     });
     const end=upperCutoff();
     bindSeriesCsv(h,'blackboard',ids.map(id=>({...S()[id],data:S()[id].data.filter(([day])=>ts(day)>=start&&ts(day)<=end)})));

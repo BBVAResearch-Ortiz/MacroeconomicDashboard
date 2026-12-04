@@ -786,7 +786,8 @@ class DashboardBrowserTests(unittest.TestCase):
                 expect(page.locator('.bbside [data-bbm]')).to_have_count(0)
                 page.locator('[data-bbm=bands]').click()
                 expect(page.locator('#bbchart .chart-bands').first).to_be_visible()
-                expect(page.locator('#bbchart .band-key [data-band-z]').first).to_contain_text('Latest')
+                expect(page.locator('#bbchart .bbmini .legend')).to_have_count(0)
+                expect(page.locator('#bbchart .bbmini figcaption').first).to_have_text('BBVA Research')
 
     def test_turkiye_keeps_verified_data_when_the_workbook_contains_only_examples(self):
         page = self.start_page()
@@ -1230,11 +1231,14 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(first.locator('.chart-heading .sub')).to_have_css('white-space', 'nowrap')
         plot = first.locator('.chart svg')
         expect(plot).to_have_css('display', 'block')
+        expect(plot).to_have_attribute('aria-description', re.compile('±1σ y ±2σ'))
         self.assertEqual(plot.evaluate('svg => svg.viewBox.baseVal.height'), 200)
         self.assertAlmostEqual(plot.bounding_box()['width'], first.locator('.chart').bounding_box()['width'], delta=1)
         sections = [first.locator(selector).bounding_box()['y'] for selector in
-                    ('.chart-heading', '.chart', '.legend', 'figcaption.src', '.figure-csv-footer')]
+                    ('.chart-heading', '.chart', 'figcaption.src', '.figure-csv-footer')]
         self.assertEqual(sections, sorted(set(sections)))
+        expect(first.locator('.legend')).to_have_count(0)
+        expect(first.locator('figcaption.src')).to_have_text('BBVA Research')
         expect(first.locator('.chart-bands rect')).to_have_count(2)
         stats = first.locator('.chart-bands').evaluate('g => ({mean: +g.dataset.mean, sd: +g.dataset.sd, n: +g.dataset.n})')
         # Recompute mean and sample standard deviation from the CSV of the same chart.
@@ -1243,7 +1247,9 @@ class DashboardBrowserTests(unittest.TestCase):
         with open(download.value.path(), encoding='utf-8-sig', newline='') as downloaded:
             reader = csv.DictReader(downloaded, delimiter=';')
             value_column = 'Valor' if 'Valor' in reader.fieldnames else 'Value'
-            values = [float(row[value_column].replace('.', '').replace(',', '.')) for row in reader]
+            rows = list(reader)
+        values = [float(row[value_column].replace('.', '').replace(',', '.')) for row in rows]
+        self.assertEqual(rows[0]['Fuente'], first.locator('figcaption.src').get_attribute('title'))
         self.assertEqual(len(values), stats['n'])
         mean = sum(values) / len(values)
         sd = (sum((v - mean) ** 2 for v in values) / (len(values) - 1)) ** 0.5
@@ -1255,8 +1261,6 @@ class DashboardBrowserTests(unittest.TestCase):
         mean_line = first.locator('[data-band="mean"]').bounding_box()
         self.assertAlmostEqual(outer['height'], 2 * inner['height'], delta=1.5)
         self.assertAlmostEqual(mean_line['y'], inner['y'] + inner['height'] / 2, delta=1.5)
-        expect(first.locator('.band-key')).to_contain_text('±2σ')
-        expect(first.locator('[data-band-z]')).to_contain_text('σ')
         a, b, c = (mini.bounding_box() for mini in minis.all())
         self.assertAlmostEqual(a['y'], b['y'], delta=1)
         self.assertAlmostEqual(a['y'], c['y'], delta=1)
