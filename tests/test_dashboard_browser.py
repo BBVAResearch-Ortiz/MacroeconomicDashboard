@@ -1117,6 +1117,16 @@ class DashboardBrowserTests(unittest.TestCase):
         minis = page.locator('#bbchart .bbmini')
         expect(minis).to_have_count(3)
         first = minis.first
+        expect(first.locator('.chart-heading h3')).to_have_text('USA · Real GDP')
+        expect(first.locator('.chart-heading .sub')).to_have_text('Chained 2017 USD · trimestral')
+        expect(first.locator('.chart-heading .sub')).to_have_css('white-space', 'nowrap')
+        plot = first.locator('.chart svg')
+        expect(plot).to_have_css('display', 'block')
+        self.assertEqual(plot.evaluate('svg => svg.viewBox.baseVal.height'), 200)
+        self.assertAlmostEqual(plot.bounding_box()['width'], first.locator('.chart').bounding_box()['width'], delta=1)
+        sections = [first.locator(selector).bounding_box()['y'] for selector in
+                    ('.chart-heading', '.chart', '.legend', 'figcaption.src', '.figure-csv-footer')]
+        self.assertEqual(sections, sorted(set(sections)))
         expect(first.locator('.chart-bands rect')).to_have_count(2)
         stats = first.locator('.chart-bands').evaluate('g => ({mean: +g.dataset.mean, sd: +g.dataset.sd, n: +g.dataset.n})')
         # Recompute mean and sample standard deviation from the CSV of the same chart.
@@ -1139,10 +1149,11 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertAlmostEqual(mean_line['y'], inner['y'] + inner['height'] / 2, delta=1.5)
         expect(first.locator('.band-key')).to_contain_text('±2σ')
         expect(first.locator('[data-band-z]')).to_contain_text('σ')
-        # Two columns, never one full-width chart.
-        a, b = minis.nth(0).bounding_box(), minis.nth(1).bounding_box()
+        a, b, c = (mini.bounding_box() for mini in minis.all())
         self.assertAlmostEqual(a['y'], b['y'], delta=1)
+        self.assertAlmostEqual(a['y'], c['y'], delta=1)
         self.assertLess(a['x'] + a['width'], b['x'])
+        self.assertLess(b['x'] + b['width'], c['x'])
 
     def test_usa_series_menu_lists_only_the_main_categories(self):
         snapshot = json.loads((ROOT / 'drive_ingestion' / 'snapshots' / 'usa.json').read_text(encoding='utf-8'))

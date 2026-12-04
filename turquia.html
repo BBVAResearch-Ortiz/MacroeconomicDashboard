@@ -174,13 +174,6 @@ table.fc td.f{font-weight:600}
 .bbfig #bbchart .chart-readings li time,.bbfig #bbchart .chart-reading-source{display:none}
 .bbfig #bbchart .chart-readings>p{order:2;margin:0;visibility:hidden;white-space:nowrap}
 .bbfig #bbchart .chart-readings.is-hovering>p{visibility:visible}
-.band-note{margin:0 0 4px}
-.band-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
-.band-key span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.band-swatch{display:inline-block;inline-size:16px;block-size:10px;border-radius:2px;background:var(--band-color)}
-.band-swatch.mean{block-size:0;border-top:2px dashed var(--band-color);background:none;border-radius:0}
-.band-swatch.one{opacity:.34}
-.band-swatch.two{opacity:.14}
 .board-head{align-items:center;margin-bottom:10px}
 .board-modes{flex:1;min-width:0}
 .board-modes .bbmodes{display:flex;flex-wrap:wrap}
@@ -2298,16 +2291,18 @@ function drawBoard(plots,start){
   if(bbGallery()){
     const bands=bb.mode==='bands';
     lg.innerHTML='';
-    h.innerHTML=(bands?`<p class="note band-note">${isEN()?'Mean and bands of ±1 and ±2 standard deviations over the selected period.':'Media y bandas de ±1 y ±2 desviaciones típicas en el periodo seleccionado.'}</p>`:'')+'<div class="bbmultiples editorial-gallery">'+lines.map((line,i)=>{
-      const s=S()[line.id];
+    const note=bands?`<p class="note band-note">${isEN()?'Mean and bands of ±1σ and ±2σ over the selected period.':'Media y bandas de ±1σ y ±2σ en el periodo seleccionado.'}</p>`:'';
+    h.innerHTML=note+'<div class="bbmultiples editorial-gallery">'+lines.map((line,i)=>{
+      const s=S()[line.id], source=srcLine([line.id]);
+      const legend=bands?`<div class="legend band-key" data-band-key="${i}"></div>`
+        :legendHTML([{...line,name:L10(line.name)}],[],true);
       return `<figure class="fig editorial-card bbmini">${galleryHeading(s.label,[s],autoSub(s))}
-        <div class="bbmini-chart chart" data-mini="${i}"></div>
-        ${bands?`<div class="band-key" data-band-key="${i}"></div>`:''}
-        <div class="figure-csv-footer"></div></figure>`;
+        <div class="chart bbmini-chart" data-mini="${i}"></div>${legend}
+        ${source?`<figcaption class="src">${isEN()?'Source':'Fuente'}: ${source}</figcaption>`:''}</figure>`;
     }).join('')+'</div>';
     lines.forEach((line,i)=>{
       const mini=h.querySelector(`[data-mini="${i}"]`);
-      drawChart(mini,{lines:[line],aria:L10(line.name),height:250,zero:false,start,hoverOnly:true,bands});
+      drawChart(mini,{lines:[line],aria:L10(line.name),height:200,zero:false,start,hoverOnly:true,bands,hideSourceDetails:true});
       if(!bands) return;
       const key=h.querySelector(`[data-band-key="${i}"]`), stats=mini.querySelector('.chart-bands')?.dataset;
       if(!stats){ key.textContent=isEN()?'Not enough observations to compute bands.':'No hay observaciones suficientes para calcular las bandas.'; return; }
