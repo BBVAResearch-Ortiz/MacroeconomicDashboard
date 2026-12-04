@@ -160,7 +160,8 @@ class DashboardBrowserTests(unittest.TestCase):
         svg = chart.locator('svg')
         left_ticks = chart.locator('[data-axis-tick=left]').all_text_contents()
         right_ticks = chart.locator('[data-axis-tick=right]').all_text_contents()
-        self.assertGreater(float(left_ticks[-1].replace(',', '')), 1000000)
+        self.assertRegex(left_ticks[-1], r'^\d+(?:\.\d+)?M$')
+        self.assertGreater(float(left_ticks[-1].removesuffix('M')), 1)
         self.assertLess(float(right_ticks[-1]), 0.05)
         self.assertGreater(len(right_ticks), 2)
         self.assertEqual(len(right_ticks), len(set(right_ticks)))
@@ -497,6 +498,25 @@ class DashboardBrowserTests(unittest.TestCase):
         card = page.locator('.editorial-card').filter(has=page.get_by_role('heading', name='Spain · Unemployment rate (LFS)', exact=True))
         expect(card.locator('.sub')).to_have_text('% · quarterly')
         expect(card.locator('.sub')).to_have_css('white-space', 'nowrap')
+
+    def test_usa_jobless_claims_abbreviates_the_axis_only(self):
+        page = self.start_page(viewport={'width': 1180, 'height': 900})
+        page.goto(f'{ORIGIN}/usa.html?lang=en#empleo')
+        cards = page.locator('#panel figure.editorial-card')
+        card = cards.filter(has=page.get_by_role('heading', name='USA · Continued Jobless Claims', exact=True))
+        page.locator('#panel .chart-range [data-r="6m"]').click()
+        ticks = card.locator('[data-axis-tick=left]')
+        expect(ticks.first).to_be_visible()
+        labels = ticks.all_text_contents()
+        self.assertGreater(len(labels), 2)
+        self.assertEqual(len(labels), len(set(labels)))
+        for label in labels:
+            self.assertRegex(label, r'^\d+(?:\.\d+)?M$')
+        with page.expect_download() as download:
+            card.get_by_role('button', name='Download CSV').click()
+        with download.value.path().open(encoding='utf-8-sig', newline='') as exported:
+            latest = list(csv.DictReader(exported))[-1]
+        self.assertGreater(float(latest['Value']), 1_000_000)
 
     def test_chart_galleries_use_the_editorial_card_design(self):
         for country, tab in (

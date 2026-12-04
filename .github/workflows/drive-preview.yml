@@ -16,6 +16,7 @@ on:
       - 'series_transforms.js'
       - 'dashboard-charts.css'
       - 'dashboard-chart-headings.js'
+      - 'dashboard-chart-numbers.js'
       - 'dashboard-chart-range.js'
       - '.github/workflows/drive-preview.yml'
 

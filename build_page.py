@@ -167,7 +167,7 @@ USA_MODELS_SCRIPTS = """<script id="frbus-embedded" type="application/json">__FR
     let lo=Math.min(...vals),hi=Math.max(...vals);if(hi===lo){lo-=.05;hi+=.05}else{const p=(hi-lo)*.12;lo-=p;hi+=p}const W=560,H=265,L=62,R=16,T=14,B=36,w=W-L-R,h=H-T-B;
     const X=i=>L+i*w/Math.max(1,quarters.length-1),Y=v=>T+(hi-v)*h/(hi-lo),dec=(hi-lo)<.1?3:2;
     let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${e(lang==='en'?metric.en:metric.es)}">`;
-    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);svg+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="${L-8}" y="${y+4}" text-anchor="end">${local(v,dec)}</text>`;}
+    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);svg+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="${L-8}" y="${y+4}" text-anchor="end">${DashboardChartNumbers.compact(v,dec,lang,(hi-lo)/4)}</text>`;}
     for(let i=0;i<quarters.length;i+=4)svg+=`<text x="${X(i)}" y="${H-10}" text-anchor="middle">${e(quarters[i])}</text>`;
     lines.forEach(line=>{let d='';line.points.forEach((p,i)=>{if(p&&Number.isFinite(p.val))d+=(d?'L':'M')+X(i).toFixed(2)+','+Y(p.val).toFixed(2);});svg+=`<path d="${d}" fill="none" stroke="${line.color}" stroke-width="${line.id==='base'?2.5:1.8}" stroke-linejoin="round"/>`;line.points.forEach((p,i)=>{if(!p||!Number.isFinite(p.val))return;svg+=`<circle cx="${X(i).toFixed(2)}" cy="${Y(p.val).toFixed(2)}" r="3" fill="${line.color}" opacity="0.65"><title>${e(line.name)} · ${e(p.q)}: ${local(p.val,3)} ${mode==='delta'?'pp':'%'}</title></circle>`;});});return svg+'</svg>';
   }
@@ -220,7 +220,7 @@ USA_MODELS_SCRIPTS = """<script id="frbus-embedded" type="application/json">__FR
       lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step; if(hi===lo) hi=lo+step;
       const x=i=>pl+i*(W-pl-pr)/Math.max(1,dates.length-1), y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
       let g='';
-      for(let t=lo;t<=hi+1e-9;t+=step) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="${t===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(t)+4}" text-anchor="end">${t.toLocaleString(locale)}</text>`;
+      for(let t=lo;t<=hi+1e-9;t+=step) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="${t===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(t)+4}" text-anchor="end">${DashboardChartNumbers.compact(t,0,lang,step)}</text>`;
       dates.forEach((d,i)=>{if(d.slice(5,7)==='03') g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${H-pb}" y2="${H-pb+4}" stroke="#8a94a6"/><text x="${x(i)}" y="${H-8}" text-anchor="middle">${d.slice(0,4)}</text>`;});
       return g+draw(x,y);
     };
@@ -372,7 +372,7 @@ USA_MODELS_SCRIPTS = """<script id="frbus-embedded" type="application/json">__FR
       const x=i=>pl+i*(W-pl-pr)/Math.max(1,count-1), y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
       const digits=step<0.1?2:step<1?1:0;
       let g='';
-      for(let t=lo;t<=hi+step/2;t+=step){const tick=Math.abs(t)<step/1e6?0:t; g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(tick)}" y2="${y(tick)}" stroke="${tick===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(tick)+4}" text-anchor="end">${n(tick,Math.max(digits,decimals||0))}</text>`;}
+      for(let t=lo;t<=hi+step/2;t+=step){const tick=Math.abs(t)<step/1e6?0:t; g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(tick)}" y2="${y(tick)}" stroke="${tick===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(tick)+4}" text-anchor="end">${DashboardChartNumbers.compact(tick,Math.max(digits,decimals||0),lang,step)}</text>`;}
       ticksX.forEach(([i,text])=>{g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${H-pb}" y2="${H-pb+4}" stroke="#8a94a6"/><text x="${x(i)}" y="${H-8}" text-anchor="middle">${text}</text>`;});
       return g+draw(x,y);
     };
@@ -480,7 +480,7 @@ USA_MODELS_SCRIPTS = """<script id="frbus-embedded" type="application/json">__FR
       let high=Math.max(0,...rows.map(r=>r.values.filter(v=>v>0).reduce((a,v)=>a+v,0)),...rows.map(r=>r.line));
       const pad=Math.max(.05,(high-low)*.12);low-=pad;high+=pad;const Y=v=>250-(v-low)/(high-low)*200;
       const left=58,right=795,w=(right-left)/rows.length,fmt=v=>v.toLocaleString(es?'es-ES':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-      const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,y=Y(v);return `<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="50" y="${y+4}" text-anchor="end">${fmt(v)}</text>`;}).join('');
+      const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,y=Y(v);return `<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="50" y="${y+4}" text-anchor="end">${DashboardChartNumbers.compact(v,2,getLang(),(high-low)/4)}</text>`;}).join('');
       const bars=rows.map((r,i)=>{let pos=0,neg=0,x=left+i*w+w*.2;return r.values.map((v,j)=>{const a=v>=0?pos:neg,z=a+v;if(v>=0)pos=z;else neg=z;const y=Math.min(Y(a),Y(z)),h=Math.abs(Y(a)-Y(z));return `<rect x="${x}" y="${y}" width="${w*.6}" height="${h}" fill="${categories[j][3]}"><title>${r.date} · ${categories[j][es?1:2]}: ${fmt(v)} pp</title></rect>`;}).join('');}).join('');
       const line=rows.map((r,i)=>`${i?'L':'M'}${left+i*w+w/2},${Y(r.line)}`).join(' ');
       const dots=rows.map((r,i)=>`<circle cx="${left+i*w+w/2}" cy="${Y(r.line)}" r="3" fill="#001391"><title>${r.date} · GDPNow: ${fmt(r.line)} ${change?'pp':'%'}</title></circle>`).join('');
@@ -513,7 +513,7 @@ USA_MODELS_SCRIPTS = """<script id="frbus-embedded" type="application/json">__FR
     const start=Date.parse(points[0].date+'T00:00:00Z'),end=Date.parse(points[points.length-1].date+'T00:00:00Z');
     const x=p=>58+(Date.parse(p.date+'T00:00:00Z')-start)/Math.max(end-start,1)*720,y=p=>205-(p.value-low)/(high-low)*170;
     const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,yy=205-(v-low)/(high-low)*170;return `<line x1="58" x2="778" y1="${yy}" y2="${yy}" stroke="#e2e6ea"/><text x="48" y="${yy+4}" text-anchor="end">${v.toFixed(1)}%</text>`;}).join('');
+    const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,yy=205-(v-low)/(high-low)*170;return `<line x1="58" x2="778" y1="${yy}" y2="${yy}" stroke="#e2e6ea"/><text x="48" y="${yy+4}" text-anchor="end">${DashboardChartNumbers.compact(v,1,getLang(),(high-low)/4)}%</text>`;}).join('');
     const path=points.map((p,i)=>`${i?'L':'M'}${x(p).toFixed(1)},${y(p).toFixed(1)}`).join(' ');
     const dots=points.map(p=>`<circle cx="${x(p)}" cy="${y(p)}" r="5" fill="#1168e8"><title>${esc(p.date)} · ${p.value.toFixed(2)}% · ${esc(p.release)}</title></circle>`).join('');
     const ticks=[points[0],points[points.length-1]].map(p=>`<text x="${x(p)}" y="228" text-anchor="middle">${p.date}</text>`).join('');

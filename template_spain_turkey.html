@@ -290,6 +290,7 @@ footer .stamp{display:block;margin-top:4px}
 <script id="embedded-data" type="application/json">__DATA__</script>
 <script src="series_transforms.js?v=10"></script>
 <script src="dashboard-chart-headings.js"></script>
+<script src="dashboard-chart-numbers.js"></script>
 <script src="dashboard-chart-range.js"></script>
 <script>
 "use strict";
@@ -626,30 +627,8 @@ function alignedAxisTicks(low,high,intervals){
   }
   return null;
 }
-function axisTickDecimals(ticks){
-  const step=Math.abs(ticks[1]-ticks[0]);
-  return step.toFixed(10).replace(/0+$/,'').split('.')[1]?.length||0;
-}
-<!-- SPAIN-ONLY -->
-<!-- SPAIN-ELSE -->
-function compactChartNumber(value, digits, step){
-  const magnitude=Math.abs(value);
-  if(magnitude<1_000) return fmtN(value,digits);
-  const [scale,suffix]=magnitude>=1e12 ? [1e12,isEN()?'T':'B']
-    : magnitude>=1e9 ? [1e9,isEN()?'B':'mil M']
-    : magnitude>=1e6 ? [1e6,'M'] : [1e3,'k'];
-  const precision=step>0 ? axisTickDecimals([0,step/scale]) : 2;
-  const number=new Intl.NumberFormat(isEN()?'en-GB':'es-ES',{
-    maximumFractionDigits:precision,useGrouping:false
-  }).format(value/scale);
-  return number+' '+suffix;
-}
-function chartAxisLabels(ticks){
-  const digits=axisTickDecimals(ticks);
-  const step=Math.abs(ticks[1]-ticks[0]);
-  return ticks.map(value=>compactChartNumber(value||0,digits,step));
-}
-<!-- SPAIN-END -->
+const chartAxisLabels=ticks=>DashboardChartNumbers.axisLabels(ticks,LANG);
+const compactChartNumber=(value,digits)=>DashboardChartNumbers.compact(value,digits,LANG);
 function timeTicks(t0,t1,w){ const yrs=(t1-t0)/3.156e10; const out=[]; const maxT=Math.max(2,Math.floor(w/80));
   if(yrs>2.2){ const y0=new Date(t0).getUTCFullYear()+1, y1=new Date(t1).getUTCFullYear(); let st=1; while((y1-y0+1)/st>maxT) st++; for(let y=y0;y<=y1;y+=st) out.push([Date.UTC(y,0,1),String(y)]); }
   else { const d=new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+1); const months=[]; while(d.getTime()<=t1){ months.push(d.getTime()); d.setUTCMonth(d.getUTCMonth()+1);} let st=1; while(months.length/st>maxT) st++;
@@ -769,14 +748,8 @@ function drawChart(host, cfg){
   const alignedTicks=cfg.alignAxes&&hasLeft&&hasRight?alignedAxisTicks(rightLow,rightHigh,ticks.length-1):null;
   const rightTicks=alignedTicks||(hasRight?niceTicks(rightLow,rightHigh,tickCount):[0,1]);
   const rlo=rightTicks[0], rhi=rightTicks.at(-1);
-<!-- SPAIN-ONLY -->
-  const leftDecimals=axisTickDecimals(ticks), rightDecimals=axisTickDecimals(rightTicks);
-  const leftLabels=ticks.map(v=>cfg.percentScale?formatBigPercent(v):fmtN(v||0,leftDecimals));
-  const rightLabels=rightTicks.map(v=>fmtN(v||0,rightDecimals));
-<!-- SPAIN-ELSE -->
   const leftLabels=cfg.percentScale?ticks.map(formatBigPercent):chartAxisLabels(ticks);
   const rightLabels=chartAxisLabels(rightTicks);
-<!-- SPAIN-END -->
   const axisPadding=(labels,minimum)=>Math.min(W/3,Math.max(minimum,16+7*Math.max(...labels.map(label=>label.length))));
   const padL=hasLeft?axisPadding(leftLabels,cfg.percentScale?64:50):16;
   const padR=hasRight?axisPadding(rightLabels,52):16;
@@ -872,7 +845,7 @@ function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 
 /* year-over-year overlay for cumulative-in-year series (déficit mensual) */
 function drawYearOverlay(host, id,start=cutoff()){
-  const W=Math.max(280,host.clientWidth), H=W<500?220:260, padL=50,padR=16,padT=14,padB=30;
+  const W=Math.max(280,host.clientWidth), H=W<500?220:260, padR=16,padT=14,padB=30;
   const s=S()[id], end=upperCutoff();
   const data=s.data.filter(([day])=>ts(day)>=start&&ts(day)<=end);
   const yrs=[...new Set(data.map(o=>o[0].slice(0,4)))].sort().slice(-4);
@@ -881,19 +854,12 @@ function drawYearOverlay(host, id,start=cutoff()){
   if(!yrs.length){host.innerHTML='<p class="note">Sin datos en este periodo.</p>';return [];}
   const col=['--faint','--s4','--s3','--s1'].slice(-yrs.length);
   const sub=yrs.map(y=>data.filter(o=>o[0].startsWith(y)));
-<!-- SPAIN-ONLY -->
-  const vals=sub.flat().map(o=>o[1]); const ticks=niceTicks(Math.min(0,...vals),Math.max(0,...vals),5); const lo=ticks[0],hi=ticks[ticks.length-1];
-<!-- SPAIN-ELSE -->
   const vals=sub.flat().map(o=>o[1]); const ticks=niceTicks(Math.min(0,...vals),Math.max(0,...vals),5); const lo=ticks[0],hi=ticks[ticks.length-1];
   const labels=chartAxisLabels(ticks);
-<!-- SPAIN-END -->
+  const padL=Math.min(W/3,Math.max(50,16+7*Math.max(...labels.map(label=>label.length))));
   const x=m=>padL+(m-1)/11*(W-padL-padR), y=v=>padT+(hi-v)/(hi-lo)*(H-padT-padB);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.label)} por año">`;
-<!-- SPAIN-ONLY -->
-  ticks.forEach(v=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${y(v)+4}" text-anchor="end">${fmtN(v,1)}</text>`);
-<!-- SPAIN-ELSE -->
   ticks.forEach((v,i)=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${y(v)+4}" text-anchor="end">${labels[i]}</text>`);
-<!-- SPAIN-END -->
   for(let m=1;m<=12;m++) if(W>420||m%2) g+=`<text x="${x(m)}" y="${H-6}" text-anchor="middle">${MES[m-1]}</text>`;
   sub.forEach((d,i)=>{ const p=d.map((o,j)=>(j?'L':'M')+x(+o[0].slice(5,7)).toFixed(1)+','+y(o[1]).toFixed(1)).join(''); g+=`<path d="${p}" fill="none" stroke="${css(col[i])}" stroke-width="${i===sub.length-1?2.5:1.8}"/>`;
     const L=d[d.length-1]; if(L) g+=`<circle cx="${x(+L[0].slice(5,7))}" cy="${y(L[1])}" r="3.5" fill="${css(col[i])}" stroke="${css('--surface')}" stroke-width="2"/>`; });
@@ -1728,35 +1694,19 @@ function bindScatterCsv(host,name,{pts,f,X,Y}){
 }
 function drawScatter(host,pts,f,X,Y,fit,trail=false,height){
   bindChartSources(host,[X,Y]);
-<!-- SPAIN-ONLY -->
-  const W=Math.max(280,host.clientWidth), H=height??Math.min(460,Math.max(300,W*0.62)), padL=50,padR=16,padT=16,padB=42;
-<!-- SPAIN-ELSE -->
   const W=Math.max(280,host.clientWidth), H=height??Math.min(460,Math.max(300,W*0.62)), padT=16,padB=42;
-<!-- SPAIN-END -->
   if(pts.length<2){ host.innerHTML='<p class="note">Sin datos en este periodo.</p>'; tr(host); return; }
   const xt=niceTicks(Math.min(...pts.map(p=>p.x)),Math.max(...pts.map(p=>p.x)),W<500?4:6), yt=niceTicks(Math.min(...pts.map(p=>p.y)),Math.max(...pts.map(p=>p.y)),5);
-<!-- SPAIN-ONLY -->
-  const x0=xt[0],x1=xt[xt.length-1],y0=yt[0],y1=yt[yt.length-1];
-<!-- SPAIN-ELSE -->
   const xLabels=chartAxisLabels(xt), yLabels=chartAxisLabels(yt);
   const padL=Math.min(W/3,Math.max(50,16+7*Math.max(...yLabels.map(label=>label.length))));
   const padR=Math.max(16,4+4*xLabels.at(-1).length);
   const x0=xt[0],x1=xt[xt.length-1],y0=yt[0],y1=yt[yt.length-1];
-<!-- SPAIN-END -->
   const sx=v=>padL+(v-x0)/(x1-x0)*(W-padL-padR), sy=v=>padT+(y1-v)/(y1-y0)*(H-padT-padB);
   const dx=decimals(X), dy=decimals(Y), surf=css('--surface'), c1=css('--s1');
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(Y.label)} / ${esc(X.label)}">`;
-<!-- SPAIN-ONLY -->
-  yt.forEach(v=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${sy(v)+4}" text-anchor="end">${fmtN(v,Math.abs(yt[1]-yt[0])<1?1:0)}</text>`);
-<!-- SPAIN-ELSE -->
   yt.forEach((v,i)=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${sy(v)+4}" text-anchor="end">${yLabels[i]}</text>`);
-<!-- SPAIN-END -->
   if(x0<0&&x1>0) g+=`<line x1="${sx(0)}" x2="${sx(0)}" y1="${padT}" y2="${H-padB}" stroke="${css('--chart-zero')}"/>`;
-<!-- SPAIN-ONLY -->
-  xt.forEach(v=>g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${H-padB}" y2="${H-padB+4}" stroke="${css('--chart-zero')}"/><text x="${sx(v)}" y="${H-padB+16}" text-anchor="middle">${fmtN(v,Math.abs(xt[1]-xt[0])<1?1:0)}</text>`);
-<!-- SPAIN-ELSE -->
   xt.forEach((v,i)=>g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${H-padB}" y2="${H-padB+4}" stroke="${css('--chart-zero')}"/><text x="${sx(v)}" y="${H-padB+16}" text-anchor="middle">${xLabels[i]}</text>`);
-<!-- SPAIN-END -->
   g+=`<text x="${(padL+W-padR)/2}" y="${H-4}" text-anchor="middle" style="fill:${css('--ink')}">${esc(X.label)} (${esc(X.unit)})</text>`;
   const F=fit||{}; const stroke=css('--s2');
   if(F.kind==='lin'&&F.lin){ const L=F.lin; g+=`<line x1="${sx(x0)}" y1="${sy(L.a+L.b*x0)}" x2="${sx(x1)}" y2="${sy(L.a+L.b*x1)}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="5 4" clip-path="url(#sclip)"/>`; }

@@ -370,6 +370,7 @@ footer .wrap{padding-block:0 32px}
 <script id="embedded-data" type="application/json">{"series":{},"meta":{"refreshed":"","n_series":0}}</script>
 <script src="series_transforms.js?v=10"></script>
 <script src="dashboard-chart-headings.js"></script>
+<script src="dashboard-chart-numbers.js"></script>
 <script src="dashboard-chart-range.js"></script>
 <script>
 "use strict";
@@ -689,10 +690,7 @@ function lastDateAll(){ let m=0; for(const k in S()){ const d=S()[k].data; if(d.
 /* -------------------------------------------------------------- chart engine (SVG, one y-axis) */
 function niceTicks(lo,hi,n=5){ if(lo===hi){lo-=1;hi+=1;} const span=hi-lo, step0=span/n, p=Math.pow(10,Math.floor(Math.log10(step0))); const f=step0/p; const step=(f<1.5?1:f<3?2:f<7?5:10)*p;
   const a=Math.floor(lo/step)*step, b=Math.ceil(hi/step)*step; const t=[]; for(let v=a; v<=b+step/2; v+=step) t.push(+v.toFixed(10)); return t; }
-function axisTickDecimals(ticks){
-  const step=Math.abs(ticks[1]-ticks[0]);
-  return step.toFixed(10).replace(/0+$/,'').split('.')[1]?.length||0;
-}
+const chartAxisLabels=ticks=>DashboardChartNumbers.axisLabels(ticks,LANG);
 function timeTicks(t0,t1,w){ const yrs=(t1-t0)/3.156e10; const out=[]; const maxT=Math.max(2,Math.floor(w/80));
   if(yrs>2.2){ const y0=new Date(t0).getUTCFullYear()+1, y1=new Date(t1).getUTCFullYear(); let st=1; while((y1-y0+1)/st>maxT) st++; for(let y=y0;y<=y1;y+=st) out.push([Date.UTC(y,0,1),String(y)]); }
   else { const d=new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+1); const months=[]; while(d.getTime()<=t1){ months.push(d.getTime()); d.setUTCMonth(d.getUTCMonth()+1);} let st=1; while(months.length/st>maxT) st++;
@@ -817,9 +815,8 @@ function drawChart(host, cfg){
     if(aligned){ rightTicks.length=0; rightTicks.push(...aligned); }
   }
   const rlo=rightTicks[0], rhi=rightTicks.at(-1);
-  const leftDecimals=axisTickDecimals(ticks), rightDecimals=axisTickDecimals(rightTicks);
-  const leftLabels=ticks.map(v=>cfg.percentScale?formatBigPercent(v):fmtN(v||0,leftDecimals));
-  const rightLabels=rightTicks.map(v=>fmtN(v||0,rightDecimals));
+  const leftLabels=cfg.percentScale?ticks.map(formatBigPercent):chartAxisLabels(ticks);
+  const rightLabels=chartAxisLabels(rightTicks);
   const axisPadding=(labels,minimum)=>Math.min(W/3,Math.max(minimum,16+7*Math.max(...labels.map(label=>label.length))));
   const padL=hasLeft?axisPadding(leftLabels,cfg.percentScale?64:50):16;
   const padR=hasRight?axisPadding(rightLabels,52):16;
@@ -922,7 +919,7 @@ function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 
 /* year-over-year overlay for cumulative-in-year series (déficit mensual) */
 function drawYearOverlay(host, id,start=cutoff()){
-  const W=Math.max(280,host.clientWidth), H=W<500?220:260, padL=50,padR=16,padT=14,padB=30;
+  const W=Math.max(280,host.clientWidth), H=W<500?220:260, padR=16,padT=14,padB=30;
   const s=S()[id], end=upperCutoff();
   const data=s.data.filter(([day])=>ts(day)>=start&&ts(day)<=end);
   const yrs=[...new Set(data.map(o=>o[0].slice(0,4)))].sort().slice(-4);
@@ -932,9 +929,11 @@ function drawYearOverlay(host, id,start=cutoff()){
   const col=['--faint','--s4','--s3','--s1'].slice(-yrs.length);
   const sub=yrs.map(y=>data.filter(o=>o[0].startsWith(y)));
   const vals=sub.flat().map(o=>o[1]); const ticks=niceTicks(Math.min(0,...vals),Math.max(0,...vals),5); const lo=ticks[0],hi=ticks[ticks.length-1];
+  const labels=chartAxisLabels(ticks);
+  const padL=Math.min(W/3,Math.max(50,16+7*Math.max(...labels.map(label=>label.length))));
   const x=m=>padL+(m-1)/11*(W-padL-padR), y=v=>padT+(hi-v)/(hi-lo)*(H-padT-padB);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.label)} por año">`;
-  ticks.forEach(v=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${y(v)+4}" text-anchor="end">${fmtN(v,1)}</text>`);
+  ticks.forEach((v,i)=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${y(v)+4}" text-anchor="end">${labels[i]}</text>`);
   for(let m=1;m<=12;m++) if(W>420||m%2) g+=`<text x="${x(m)}" y="${H-6}" text-anchor="middle">${MES[m-1]}</text>`;
   sub.forEach((d,i)=>{ const p=d.map((o,j)=>(j?'L':'M')+x(+o[0].slice(5,7)).toFixed(1)+','+y(o[1]).toFixed(1)).join(''); g+=`<path d="${p}" fill="none" stroke="${css(col[i])}" stroke-width="${i===sub.length-1?2.5:1.8}"/>`;
     const L=d[d.length-1]; if(L) g+=`<circle cx="${x(+L[0].slice(5,7))}" cy="${y(L[1])}" r="3.5" fill="${css(col[i])}" stroke="${css('--surface')}" stroke-width="2"/>`; });
@@ -1765,16 +1764,19 @@ function bindScatterCsv(host,name,{pts,f,X,Y}){
 }
 function drawScatter(host,pts,f,X,Y,fit,trail=false){
   bindChartSources(host,[X,Y]);
-  const W=Math.max(280,host.clientWidth), H=Math.min(460,Math.max(300,W*0.62)), padL=50,padR=16,padT=16,padB=42;
+  const W=Math.max(280,host.clientWidth), H=Math.min(460,Math.max(300,W*0.62)), padT=16,padB=42;
   if(pts.length<2){ host.innerHTML='<p class="note">Sin datos en este periodo.</p>'; tr(host); return; }
   const xt=niceTicks(Math.min(...pts.map(p=>p.x)),Math.max(...pts.map(p=>p.x)),W<500?4:6), yt=niceTicks(Math.min(...pts.map(p=>p.y)),Math.max(...pts.map(p=>p.y)),5);
+  const xLabels=chartAxisLabels(xt), yLabels=chartAxisLabels(yt);
+  const padL=Math.min(W/3,Math.max(50,16+7*Math.max(...yLabels.map(label=>label.length))));
+  const padR=Math.max(16,4+4*xLabels.at(-1).length);
   const x0=xt[0],x1=xt[xt.length-1],y0=yt[0],y1=yt[yt.length-1];
   const sx=v=>padL+(v-x0)/(x1-x0)*(W-padL-padR), sy=v=>padT+(y1-v)/(y1-y0)*(H-padT-padB);
   const dx=decimals(X), dy=decimals(Y), surf=css('--surface'), c1=css('--s1');
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(Y.label)} / ${esc(X.label)}">`;
-  yt.forEach(v=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${sy(v)+4}" text-anchor="end">${fmtN(v,Math.abs(yt[1]-yt[0])<1?1:0)}</text>`);
+  yt.forEach((v,i)=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="${css(v===0?'--chart-zero':'--chart-grid')}"/><text x="${padL-8}" y="${sy(v)+4}" text-anchor="end">${yLabels[i]}</text>`);
   if(x0<0&&x1>0) g+=`<line x1="${sx(0)}" x2="${sx(0)}" y1="${padT}" y2="${H-padB}" stroke="${css('--chart-zero')}"/>`;
-  xt.forEach(v=>g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${H-padB}" y2="${H-padB+4}" stroke="${css('--chart-zero')}"/><text x="${sx(v)}" y="${H-padB+16}" text-anchor="middle">${fmtN(v,Math.abs(xt[1]-xt[0])<1?1:0)}</text>`);
+  xt.forEach((v,i)=>g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${H-padB}" y2="${H-padB+4}" stroke="${css('--chart-zero')}"/><text x="${sx(v)}" y="${H-padB+16}" text-anchor="middle">${xLabels[i]}</text>`);
   g+=`<text x="${(padL+W-padR)/2}" y="${H-4}" text-anchor="middle" style="fill:${css('--ink')}">${esc(X.label)} (${esc(X.unit)})</text>`;
   const F=fit||{}; const stroke=css('--s2');
   if(F.kind==='lin'&&F.lin){ const L=F.lin; g+=`<line x1="${sx(x0)}" y1="${sy(L.a+L.b*x0)}" x2="${sx(x1)}" y2="${sy(L.a+L.b*x1)}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="5 4" clip-path="url(#sclip)"/>`; }
@@ -3239,7 +3241,7 @@ if(location.protocol!=='file:'){ reload(false); setInterval(()=>reload(false),15
     let lo=Math.min(...vals),hi=Math.max(...vals);if(hi===lo){lo-=.05;hi+=.05}else{const p=(hi-lo)*.12;lo-=p;hi+=p}const W=560,H=265,L=62,R=16,T=14,B=36,w=W-L-R,h=H-T-B;
     const X=i=>L+i*w/Math.max(1,quarters.length-1),Y=v=>T+(hi-v)*h/(hi-lo),dec=(hi-lo)<.1?3:2;
     let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${e(lang==='en'?metric.en:metric.es)}">`;
-    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);svg+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="${L-8}" y="${y+4}" text-anchor="end">${local(v,dec)}</text>`;}
+    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);svg+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="${L-8}" y="${y+4}" text-anchor="end">${DashboardChartNumbers.compact(v,dec,lang,(hi-lo)/4)}</text>`;}
     for(let i=0;i<quarters.length;i+=4)svg+=`<text x="${X(i)}" y="${H-10}" text-anchor="middle">${e(quarters[i])}</text>`;
     lines.forEach(line=>{let d='';line.points.forEach((p,i)=>{if(p&&Number.isFinite(p.val))d+=(d?'L':'M')+X(i).toFixed(2)+','+Y(p.val).toFixed(2);});svg+=`<path d="${d}" fill="none" stroke="${line.color}" stroke-width="${line.id==='base'?2.5:1.8}" stroke-linejoin="round"/>`;line.points.forEach((p,i)=>{if(!p||!Number.isFinite(p.val))return;svg+=`<circle cx="${X(i).toFixed(2)}" cy="${Y(p.val).toFixed(2)}" r="3" fill="${line.color}" opacity="0.65"><title>${e(line.name)} · ${e(p.q)}: ${local(p.val,3)} ${mode==='delta'?'pp':'%'}</title></circle>`;});});return svg+'</svg>';
   }
@@ -3292,7 +3294,7 @@ if(location.protocol!=='file:'){ reload(false); setInterval(()=>reload(false),15
       lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step; if(hi===lo) hi=lo+step;
       const x=i=>pl+i*(W-pl-pr)/Math.max(1,dates.length-1), y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
       let g='';
-      for(let t=lo;t<=hi+1e-9;t+=step) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="${t===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(t)+4}" text-anchor="end">${t.toLocaleString(locale)}</text>`;
+      for(let t=lo;t<=hi+1e-9;t+=step) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="${t===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(t)+4}" text-anchor="end">${DashboardChartNumbers.compact(t,0,lang,step)}</text>`;
       dates.forEach((d,i)=>{if(d.slice(5,7)==='03') g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${H-pb}" y2="${H-pb+4}" stroke="#8a94a6"/><text x="${x(i)}" y="${H-8}" text-anchor="middle">${d.slice(0,4)}</text>`;});
       return g+draw(x,y);
     };
@@ -3444,7 +3446,7 @@ if(location.protocol!=='file:'){ reload(false); setInterval(()=>reload(false),15
       const x=i=>pl+i*(W-pl-pr)/Math.max(1,count-1), y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
       const digits=step<0.1?2:step<1?1:0;
       let g='';
-      for(let t=lo;t<=hi+step/2;t+=step){const tick=Math.abs(t)<step/1e6?0:t; g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(tick)}" y2="${y(tick)}" stroke="${tick===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(tick)+4}" text-anchor="end">${n(tick,Math.max(digits,decimals||0))}</text>`;}
+      for(let t=lo;t<=hi+step/2;t+=step){const tick=Math.abs(t)<step/1e6?0:t; g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(tick)}" y2="${y(tick)}" stroke="${tick===0?'#8a94a6':'#e2e6ea'}"/><text x="${pl-8}" y="${y(tick)+4}" text-anchor="end">${DashboardChartNumbers.compact(tick,Math.max(digits,decimals||0),lang,step)}</text>`;}
       ticksX.forEach(([i,text])=>{g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${H-pb}" y2="${H-pb+4}" stroke="#8a94a6"/><text x="${x(i)}" y="${H-8}" text-anchor="middle">${text}</text>`;});
       return g+draw(x,y);
     };
@@ -3552,7 +3554,7 @@ if(location.protocol!=='file:'){ reload(false); setInterval(()=>reload(false),15
       let high=Math.max(0,...rows.map(r=>r.values.filter(v=>v>0).reduce((a,v)=>a+v,0)),...rows.map(r=>r.line));
       const pad=Math.max(.05,(high-low)*.12);low-=pad;high+=pad;const Y=v=>250-(v-low)/(high-low)*200;
       const left=58,right=795,w=(right-left)/rows.length,fmt=v=>v.toLocaleString(es?'es-ES':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-      const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,y=Y(v);return `<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="50" y="${y+4}" text-anchor="end">${fmt(v)}</text>`;}).join('');
+      const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,y=Y(v);return `<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="#e2e6ea"/><text x="50" y="${y+4}" text-anchor="end">${DashboardChartNumbers.compact(v,2,getLang(),(high-low)/4)}</text>`;}).join('');
       const bars=rows.map((r,i)=>{let pos=0,neg=0,x=left+i*w+w*.2;return r.values.map((v,j)=>{const a=v>=0?pos:neg,z=a+v;if(v>=0)pos=z;else neg=z;const y=Math.min(Y(a),Y(z)),h=Math.abs(Y(a)-Y(z));return `<rect x="${x}" y="${y}" width="${w*.6}" height="${h}" fill="${categories[j][3]}"><title>${r.date} · ${categories[j][es?1:2]}: ${fmt(v)} pp</title></rect>`;}).join('');}).join('');
       const line=rows.map((r,i)=>`${i?'L':'M'}${left+i*w+w/2},${Y(r.line)}`).join(' ');
       const dots=rows.map((r,i)=>`<circle cx="${left+i*w+w/2}" cy="${Y(r.line)}" r="3" fill="#001391"><title>${r.date} · GDPNow: ${fmt(r.line)} ${change?'pp':'%'}</title></circle>`).join('');
@@ -3585,7 +3587,7 @@ if(location.protocol!=='file:'){ reload(false); setInterval(()=>reload(false),15
     const start=Date.parse(points[0].date+'T00:00:00Z'),end=Date.parse(points[points.length-1].date+'T00:00:00Z');
     const x=p=>58+(Date.parse(p.date+'T00:00:00Z')-start)/Math.max(end-start,1)*720,y=p=>205-(p.value-low)/(high-low)*170;
     const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,yy=205-(v-low)/(high-low)*170;return `<line x1="58" x2="778" y1="${yy}" y2="${yy}" stroke="#e2e6ea"/><text x="48" y="${yy+4}" text-anchor="end">${v.toFixed(1)}%</text>`;}).join('');
+    const grid=Array.from({length:5},(_,i)=>{const v=low+(high-low)*i/4,yy=205-(v-low)/(high-low)*170;return `<line x1="58" x2="778" y1="${yy}" y2="${yy}" stroke="#e2e6ea"/><text x="48" y="${yy+4}" text-anchor="end">${DashboardChartNumbers.compact(v,1,getLang(),(high-low)/4)}%</text>`;}).join('');
     const path=points.map((p,i)=>`${i?'L':'M'}${x(p).toFixed(1)},${y(p).toFixed(1)}`).join(' ');
     const dots=points.map(p=>`<circle cx="${x(p)}" cy="${y(p)}" r="5" fill="#1168e8"><title>${esc(p.date)} · ${p.value.toFixed(2)}% · ${esc(p.release)}</title></circle>`).join('');
     const ticks=[points[0],points[points.length-1]].map(p=>`<text x="${x(p)}" y="228" text-anchor="middle">${p.date}</text>`).join('');
