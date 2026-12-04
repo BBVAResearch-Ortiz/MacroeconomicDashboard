@@ -590,6 +590,47 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(cards.first.locator('figcaption a')).to_contain_text('CBS')
         self.assertEqual(len(national_requests), 1)
 
+    def test_eurozone_uses_spains_compact_shell(self):
+        page = self.start_page(viewport={'width': 1440, 'height': 900})
+        dimensions = '''() => {
+            const mast = document.querySelector('.mast');
+            const wrap = mast.querySelector('.wrap').getBoundingClientRect();
+            const title = mast.querySelector('h1');
+            const controls = mast.querySelector('.mast-actions');
+            const tabs = document.querySelector('.tabsbar');
+            const firstTab = tabs.querySelector('[role=tab]');
+            const main = document.querySelector('main > .wrap');
+            return {
+                height: mast.getBoundingClientRect().height,
+                titleX: title.getBoundingClientRect().x - wrap.x,
+                titleFont: getComputedStyle(title).font,
+                controlsInset: wrap.right - controls.getBoundingClientRect().right,
+                tabY: tabs.getBoundingClientRect().top,
+                tabPadding: getComputedStyle(firstTab).padding,
+                mainPadding: getComputedStyle(main).paddingTop,
+            };
+        }'''
+        page.goto(f'{ORIGIN}/espana.html?lang=en')
+        expect(page.get_by_role('tablist').get_by_role('tab').first).to_be_visible()
+        spain_shell = page.evaluate(dimensions)
+        chart_inset = '''() => document.querySelector('main .editorial-gallery').getBoundingClientRect().top
+            - document.querySelector('.tabsbar').getBoundingClientRect().bottom'''
+        spain_chart_inset = page.evaluate(chart_inset)
+        page.goto(f'{ORIGIN}/eurozona.html?lang=en')
+        expect(page.locator('#eurostat-pilot-grid svg').first).to_be_visible()
+        self.assertEqual(page.evaluate(dimensions), spain_shell)
+        self.assertAlmostEqual(page.evaluate(chart_inset), spain_chart_inset, delta=2)
+        expect(page.locator('.mast .home-link')).to_have_text('← Back to home')
+        page.locator('.mast #refreshBtn').click()
+        expect(page.locator('.mast #liveMsg')).to_have_text('No new data.')
+        tabs = page.locator('#euro-country-nav')
+        tabs.get_by_role('tab', name='Eurozone').press('ArrowRight')
+        expect(tabs.get_by_role('tab', name='Germany')).to_be_focused()
+        expect(tabs.get_by_role('tab', name='Germany')).to_have_attribute('aria-selected', 'true')
+        expect(page.locator('#country-placeholder-copy')).to_contain_text('Destatis')
+        page.set_viewport_size({'width': 390, 'height': 900})
+        self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), 390)
+
     def test_eurozone_overview_uses_the_dashboard_date_controls(self):
         page = self.start_page(viewport={'width': 1180, 'height': 900})
         page.goto(f'{ORIGIN}/eurozona.html?lang=en')

@@ -5,10 +5,21 @@
   const grid = document.getElementById('eurostat-pilot-grid');
   const dataDate = document.getElementById('eurozone-data-date');
   const copy = document.getElementById('country-placeholder-copy');
+  const countryTitle = document.getElementById('euro-country-title');
   const countryPanel = section.parentElement;
   const rangeControl = document.getElementById('eurozone-chart-range');
   const chartEngineFrame = document.getElementById('chart-engine-frame');
-  const countryNames = { eurozone: ['Eurozona', 'Eurozone'], france: ['Francia', 'France'], netherlands: ['Países Bajos', 'Netherlands'], italy: ['Italia', 'Italy'], germany: ['Alemania', 'Germany'] };
+  const panel = document.getElementById('eurozone-panel');
+  const tabs = [...document.querySelectorAll('#euro-country-nav [role="tab"]')];
+  const languageButtons = document.querySelectorAll('#langSeg [data-lang]');
+  const refresh = document.getElementById('refreshBtn');
+  const liveMessage = document.getElementById('liveMsg');
+  const modelList = document.getElementById('model-list');
+  const modelDetail = document.getElementById('model-milton');
+  const modelFrame = document.getElementById('milton-frame');
+  const modelsTab = tabs.find(tab => tab.dataset.country === 'models');
+  const params = new URLSearchParams(location.search);
+  let activeTab = location.hash === '#milton' ? modelsTab : tabs.find(tab => tab.dataset.country === params.get('country')) || tabs[0];
   const chartMetadata = {
     eurostat_gdp_qoq: { es: 'PIB real', en: 'Real GDP', unit: '% t/t' },
     eurostat_hicp_yoy: { es: 'IPCA general', en: 'Headline HICP', unit: '% a/a' },
@@ -33,9 +44,41 @@
   let charts = [];
   let visibleDates;
   const lang = () => document.documentElement.lang === 'en' ? 'en' : 'es';
-  const selectedCountry = () => document.querySelector('#euro-country-nav button[aria-pressed="true"]')?.dataset.country || 'eurozone';
+  const selectedCountry = () => activeTab.dataset.country;
   const snapshotKey = country => country === 'eurozone' ? country : 'national';
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+  function renderNavigation() {
+    const models = activeTab === modelsTab;
+    const milton = models && location.hash === '#milton';
+    for (const tab of tabs) {
+      tab.setAttribute('aria-selected', String(tab === activeTab));
+      tab.tabIndex = tab === activeTab ? 0 : -1;
+    }
+    panel.setAttribute('aria-labelledby', activeTab.id);
+    countryPanel.hidden = models;
+    countryTitle.textContent = activeTab.textContent;
+    modelList.hidden = !models || milton;
+    modelDetail.hidden = !milton;
+    if (milton && !modelFrame.hasAttribute('src')) modelFrame.src = document.getElementById('open-milton').href;
+    render();
+  }
+
+  function setLanguage(language) {
+    document.documentElement.lang = language;
+    document.querySelectorAll('[data-es][data-en]').forEach(element => { element.textContent = element.dataset[language]; });
+    languageButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === language)));
+    document.title = document.querySelector('.mast h1').textContent;
+    try {
+      localStorage.setItem('mme-lang', language);
+      const url = new URL(location.href);
+      if (url.searchParams.has('lang') && url.searchParams.get('lang') !== language) {
+        url.searchParams.set('lang', language);
+        history.replaceState(null, '', url);
+      }
+    } catch {}
+    renderNavigation();
+  }
 
   function showUnavailable(country, language) {
     const en = language === 'en';
@@ -59,24 +102,36 @@
     status.textContent = message;
   }
 
-  async function loadSnapshot(key) {
+  async function loadSnapshot(key, manual = false) {
     if (pendingSnapshots.has(key)) return;
     pendingSnapshots.add(key);
+    refresh.disabled = true;
+    if (manual) liveMessage.textContent = lang() === 'en' ? 'Checking for updated data…' : 'Buscando datos actualizados…';
+    const previous = snapshots[key];
     let snapshot = null;
     try {
       const response = await fetch(`drive_ingestion/snapshots/${snapshotFiles[key]}`, { cache: 'no-store' });
       if (response.ok) snapshot = await response.json();
     } catch {}
-    snapshots[key] = snapshot;
+    snapshots[key] = snapshot || (manual ? previous : null) || null;
     pendingSnapshots.delete(key);
     const active = selectedCountry();
-    if (active !== 'models' && snapshotKey(active) === key) render();
+    if (active === 'models' || snapshotKey(active) !== key) return;
+    render();
+    if (manual) {
+      const en = lang() === 'en';
+      const changed = !previous || snapshot?.origen?.actualizado_utc !== previous.origen?.actualizado_utc;
+      liveMessage.textContent = !snapshot ? (en ? 'Could not refresh the data.' : 'No se pudieron actualizar los datos.')
+        : changed ? (en ? 'New data loaded.' : 'Datos nuevos cargados.')
+        : (en ? 'No new data.' : 'Sin datos nuevos.');
+    }
   }
 
   function render() {
     charts = [];
     const selected = selectedCountry();
     const language = lang(), en = language === 'en';
+    refresh.disabled = selected === 'models' || pendingSnapshots.has(snapshotKey(selected));
     copy.hidden = true;
     if (selected === 'models') return;
     section.hidden = false;
@@ -93,13 +148,13 @@
         showMessage(en ? 'Could not load Eurostat data.' : 'No se pudieron cargar los datos de Eurostat.');
         return;
       }
-      drawSnapshot(snapshot, 'Eurostat', countryNames[selected][en ? 1 : 0], language);
+      drawSnapshot(snapshot, 'Eurostat', activeTab.textContent, language);
       return;
     }
     const country = snapshot?.countries?.[selected];
     if (!country || country.status !== 'ok') { showUnavailable(selected, language); return; }
     drawSnapshot({ series: country.series, origen: snapshot.origen }, selected === 'france' ? 'INSEE' : 'CBS',
-      countryNames[selected][en ? 1 : 0], language);
+      activeTab.textContent, language);
   }
 
   function drawSnapshot(snapshot, sourceName, countryName, language) {
@@ -176,6 +231,33 @@
   if (!engineLoaded) chartEngineFrame.addEventListener('load', () => { engineLoaded = true; render(); }, { once: true });
   let resizeTimer;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(redrawCharts, 150); });
-  document.querySelectorAll('[data-lang], #euro-country-nav button').forEach(button => button.addEventListener('click', render));
-  render();
+  for (const [index, tab] of tabs.entries()) {
+    tab.addEventListener('click', () => {
+      activeTab = tab;
+      if (location.hash === '#milton' && tab !== modelsTab) history.replaceState(null, '', location.pathname + location.search);
+      renderNavigation();
+      window.scrollTo({ top: 0 });
+    });
+    tab.addEventListener('keydown', event => {
+      const offset = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (!offset) return;
+      event.preventDefault();
+      const next = tabs[(index + offset + tabs.length) % tabs.length];
+      next.click();
+      next.focus({ preventScroll: true });
+    });
+  }
+  document.getElementById('back-models').addEventListener('click', () => {
+    history.pushState(null, '', location.pathname + location.search);
+    renderNavigation();
+  });
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#milton') activeTab = modelsTab;
+    renderNavigation();
+  });
+  languageButtons.forEach(button => button.addEventListener('click', () => setLanguage(button.dataset.lang)));
+  refresh.addEventListener('click', () => loadSnapshot(snapshotKey(selectedCountry()), true));
+  let savedLanguage;
+  try { savedLanguage = localStorage.getItem('mme-lang'); } catch {}
+  setLanguage((params.get('lang') || savedLanguage) === 'en' ? 'en' : 'es');
 })();

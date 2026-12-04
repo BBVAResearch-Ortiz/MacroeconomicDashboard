@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FREQUENCIES = {'Diaria': 'D', 'Mensual': 'M', 'Trimestral': 'Q', 'D': 'D', 'M': 'M', 'Q': 'Q'}
 SITE_FILES = (
     'index.html', 'pais.html', 'summary.html', 'usa.html', 'i18n.js', 'bbva-research-logo.png', 'series_transforms.js',
-    'dashboard-charts.css', 'dashboard-chart-headings.js', 'dashboard-chart-numbers.js', 'dashboard-chart-range.js',
+    'dashboard-shell.css', 'dashboard-charts.css', 'dashboard-chart-headings.js', 'dashboard-chart-numbers.js', 'dashboard-chart-range.js',
     'bigdata.json', 'bigdata_heatmap.json', 'forecasts.json', 'frbus_resultados.json',
     'gdpnow.json', 'gdpnow_tracking.json', 'dsge_frbny.json', 'dsge_irf.json', 'inflation_nowcast.json',
 )
