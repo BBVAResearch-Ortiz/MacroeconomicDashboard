@@ -14,6 +14,7 @@ on:
       - 'build_page.py'
       - 'turquia.html'
       - 'series_transforms.js'
+      - 'dashboard-charts.css'
       - '.github/workflows/drive-preview.yml'
 
 permissions:

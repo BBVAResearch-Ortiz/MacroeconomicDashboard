@@ -3,8 +3,9 @@
 <title>BBVA Research Monitor Macro España</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Lato:wght@400;700&display=swap">
+<link rel="stylesheet" href="dashboard-charts.css">
 <style>
-/* Layout: masthead band → control row (tabs + data status) → per-section grid of chart figures, 2 columns on wide screens, 1 on phones.
+/* Layout: masthead band → control row (tabs + data status) → responsive grids of chart figures.
    Palette and type follow the BBVA Research explorer (Electric Blue / Serene Blue / Midnight; Source Serif 4 + IBM Plex). */
 :root{
   --ground:#ffffff; --surface:#ffffff; --surface-2:#ffffff; --rule:#DCE3EB; --grid:#E6EBF0;
@@ -30,9 +31,6 @@ header.mast .wrap{padding-block:22px 18px;display:flex;flex-wrap:wrap;gap:16px 3
 h1{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0;text-wrap:balance;color:var(--accent)}
 .lede{margin:8px 0 0;color:var(--muted);max-width:62ch}
 .datactl{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
-.btn{font:500 14px/1 var(--sans);padding:10px 16px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
-.btn:hover{filter:brightness(1.08)}
-.btn.ghost{background:transparent;color:var(--accent)}
 .btn:focus-visible,.tabs button:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .status{font-size:12.5px;color:var(--muted);text-align:right;max-width:46ch}
 .stamp{font-family:var(--mono);font-size:12px;color:var(--muted)}
@@ -48,79 +46,7 @@ main .wrap{padding-block:24px 48px}
 h2{font-family:var(--serif);font-weight:600;font-size:clamp(22px,2.6vw,30px);line-height:1.15;margin:0;text-wrap:balance;color:var(--accent);max-width:34ch}
 .kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 h3{font-family:var(--sans);font-weight:600;font-size:13.5px;margin:0;text-wrap:balance;text-transform:uppercase;letter-spacing:.02em;color:var(--accent)}
-.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--surface)}
-.seg button{font:500 13px/1 var(--sans);padding:8px 12px;background:none;border:0;border-left:1px solid var(--rule);color:var(--muted);cursor:pointer}
-.seg button:first-child{border-left:0}
-.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 28px}
-@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
-.fig{background:var(--surface);border:1px solid var(--chart-grid);border-radius:16px;padding:clamp(12px,1.7vw,24px);min-width:0;display:flex;flex-direction:column;gap:10px}
-.fig.wide{grid-column:1/-1}
-.fig h3{font:700 clamp(17px,1.65vw,23px)/1.18 var(--serif);color:var(--chart-ink);letter-spacing:normal;text-transform:none;text-wrap:pretty;overflow-wrap:anywhere}
-.fig .sub{font-size:13px;color:var(--muted);margin-top:4px}
-.fig .src{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px;overflow-wrap:anywhere}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
-/* legends sit under the plot: title → reading → chart → legend → source */
-.fig>.chart{order:1}.fig>.lg,.fig>.legend{order:2}.fig>figcaption{order:3}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
-.legend i.bar{height:10px;width:10px;border-radius:2px}
-.chart,.chart-plot,.bbmini-chart{position:relative;min-width:0;width:100%}
-.chart svg,.bbmini-chart svg{display:block;width:100%;height:auto;overflow:visible}
-.chart text{font-family:var(--sans);font-size:11px;fill:var(--muted)}
-.chart-featured{container-type:inline-size}
-.chart-featured text{font-size:12px}
-.chart-range{display:grid;gap:6px;max-width:100%;margin:4px 0 8px;font-size:12px;color:var(--muted)}
-.period-controls{display:flex;align-items:center;gap:6px 10px}
-.chart-range .seg{gap:4px;border:0;min-width:0;flex-wrap:wrap}
-.chart-range .seg button,.chart-date-range summary{border:0;border-radius:7px;background:#F3F5F6;color:var(--accent);padding:8px 10px;font-size:13px;font-weight:600;line-height:1}
-.chart-range .seg button[aria-pressed="true"],.chart-date-range[data-custom] summary{background:var(--accent);color:var(--on-accent)}
-.chart-date-range{flex:none;max-inline-size:100%}
-.chart-date-range summary{cursor:pointer;inline-size:max-content;max-inline-size:100%}
-.chart-date-range[open]{display:flex;align-items:center;gap:8px}
-.date-coverage{display:flex;flex-wrap:wrap;gap:4px 12px;line-height:1.4;font-variant-numeric:tabular-nums}
-.date-coverage b{color:var(--chart-ink)}
-.custom-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;align-items:end}
-.custom-range label{display:grid;gap:4px;color:var(--chart-ink);font-weight:600}
-.custom-range input{min-width:0;padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--surface);color:var(--ink);font:inherit}
-.custom-range [role="alert"]{grid-column:1/-1;margin:4px 0 0;color:var(--ink)}
-.custom-range [role="alert"]:empty{display:none}
-@media(max-width:600px){.period-controls{flex-wrap:wrap}}
-@media(max-width:380px){.chart-date-range[open]{display:grid;gap:4px}}
-.chart-body{display:grid;gap:12px}
-.chart-readings{border-top:1px solid var(--chart-grid);padding-top:10px;min-width:0}
-.chart-readings>p{margin:0 0 8px;font-size:12px;color:var(--muted)}
-.chart-readings ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px 14px}
-.chart-readings li{min-width:0;border-left:3px solid var(--reading-color);padding-left:8px;line-height:1.24;overflow-wrap:anywhere}
-.chart-reading-value{display:block;color:var(--chart-ink);color:color-mix(in srgb,var(--reading-color) 70%,var(--chart-ink));font:600 20px/1.24 var(--sans);font-variant-numeric:tabular-nums}
-.chart-reading-value small{font-size:12px;font-weight:500}
-.chart-reading-label{display:block;color:var(--chart-ink);font-size:12.5px;margin:2px 0}
-.chart-readings time,.chart-reading-source,.gread .reading-context{display:block;color:var(--muted);font-size:11.5px}
-.chart-reading-source{margin-top:5px;line-height:1.38}
-.source-publisher{color:var(--accent);font-weight:600}
-a.source-publisher{text-decoration:underline;text-underline-offset:2px}
-.source-code{display:block;color:var(--muted);font:11px/1.4 var(--mono);overflow-wrap:anywhere}
-.series-chart-sources{order:3;font-size:12px;color:var(--muted)}
-.series-chart-sources summary{cursor:pointer;color:var(--accent);font-weight:600;inline-size:max-content;max-inline-size:100%}
-.series-chart-sources ul{list-style:none;padding:0;margin:7px 0 0;display:grid;gap:6px}
-.series-chart-sources li{padding-inline-start:8px;border-inline-start:2px solid var(--chart-grid);overflow-wrap:anywhere}
-.series-source-name{display:block;color:var(--chart-ink)}
-.figure-csv-footer{order:4;display:flex;justify-content:flex-end}
-.figure-csv-footer:empty{display:none}
-.csv-action.btn{flex:none;font-size:10px;line-height:1.2;padding:3px 6px;border-color:var(--rule);white-space:nowrap}
-.csv-action:disabled{opacity:.5;cursor:default}
-.chart-readings.is-hovering li time{display:none}
-.chart-readings p[data-cursor-date]{color:var(--chart-ink);font-weight:600}
 .transform-control option:disabled{color:var(--faint)}
-@container (min-width:620px){
-  .chart-body{grid-template-columns:minmax(0,1fr) minmax(128px,23%);align-items:start}
-  .chart-readings{border-top:0;border-left:1px solid var(--chart-grid);padding:0 0 0 12px}
-  .chart-readings ul{grid-template-columns:minmax(0,1fr)}
-}
-.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--chart-ink);border:1px solid var(--chart-grid);border-radius:9px;padding:9px 11px;font-size:12.5px;box-shadow:0 4px 16px rgba(6,14,70,.12);width:max-content;min-width:min(150px,100%);max-width:100%;overflow-wrap:anywhere;z-index:3}
-.tip b{display:block;font-weight:600;margin-bottom:4px}
-.tip div{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
-.tip i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
 /* KPI tiles */
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 24px;margin-bottom:22px}
 .kpi{background:transparent;border:0;border-top:1px solid var(--rule);border-radius:0;padding:12px 0 10px;display:flex;flex-direction:column;gap:4px;min-width:0;cursor:pointer;text-align:left;font:inherit;color:inherit}
@@ -161,24 +87,11 @@ a{color:var(--accent)}
 .pchip button{border:0;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}
 .pchip button:hover{background:var(--surface-2);color:var(--ink)}
 select#addSeries{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);max-width:420px;width:100%}
-.gcard h3{font-size:clamp(15px,1.4vw,18px)}
-.gcard h3,.gcard .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Editorial chart cards (overview and theme tabs): Lato one-line title, subtitle in parentheses, legend, compact attribution. */
-.editorial-card h3{font:700 clamp(14px,1.3vw,17px)/1.22 Lato,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.editorial-card .sub{font-size:12px;white-space:normal;overflow:visible;text-overflow:clip}
-.editorial-card .sub:not(:empty)::before{content:"("}.editorial-card .sub:not(:empty)::after{content:")"}
-.editorial-card.fig .src{margin-top:0;padding-top:0}
-.editorial-card .figure-csv-footer{margin-top:0}
-.editorial-card.fig{gap:6px;padding-bottom:14px}
-.editorial-card .series-chart-sources{display:none}
-.editorial-gallery{align-items:stretch}
-.grid.editorial-gallery,.grid3.editorial-gallery{gap:4px}
 .gread{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .gread .chart-reading-value{--reading-color:var(--s1)}
 .gread .reading-context{margin-top:2px;font-variant-numeric:tabular-nums}
 .explain{background:var(--flag-bg);border-left:4px solid var(--flag);border-radius:6px;padding:14px 18px;font-size:14px;max-width:72ch;margin-top:18px}
 .explain b{color:var(--flag)}
-.bigbars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 28px}@media(max-width:760px){.bigbars{grid-template-columns:minmax(0,1fr)}}
 .bb{display:flex;align-items:flex-end;justify-content:space-around;gap:10px;height:280px;padding:10px 8px 0;border-bottom:1px solid var(--rule)}
 .bb .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;flex:1;max-width:110px}
 .bb .v{font-size:28px;font-weight:500;font-variant-numeric:tabular-nums;margin-bottom:6px}
@@ -198,9 +111,6 @@ table.fc td.l1{padding-left:28px}table.fc td.l2{padding-left:44px}
 table.fc tr.b td{font-weight:600;color:var(--accent);border-bottom-color:var(--accent)}
 table.fc tr.tot td{background:var(--tot);color:var(--on-tot);font-weight:600}
 table.fc td.f{font-weight:600}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 28px;margin-bottom:8px}
-@media(max-width:1000px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.grid3{grid-template-columns:minmax(0,1fr)}}
-.fig .src a{color:var(--accent);text-decoration:none;font-weight:500}
 .tblhead2{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:4px}
 .stack{display:flex;flex-direction:column;gap:28px}
 .tblfig .tblwrap{border:0;border-radius:0}
@@ -349,7 +259,7 @@ footer .wrap{padding-block:0 32px}
 @media(max-width:600px){.datactl{align-items:flex-start}.status{text-align:left}.kpi .val{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<style>.bbmultiples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.bbmini{min-width:0}.bbmini-chart{width:100%}.bbheat-scroll{overflow:auto;max-width:100%}.bbheat{border-collapse:separate;border-spacing:2px;font-size:11px}.bbheat th{white-space:nowrap;padding:5px;text-align:left}.bbheat th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;max-width:200px;overflow:hidden;text-overflow:ellipsis}.bbheat td{min-width:0;height:28px;border-right:1px solid #fff;box-sizing:border-box}.bbheat{font-size:11px;border-spacing:.5px}.bbheat thead tr:nth-child(2) th:first-child{position:static;max-width:none;overflow:visible}.bbheat thead th.heat-period{font-size:8px}.bbheat td.heat-year-start{border-left:1.5px solid var(--surface)}.bbheat th.heat-series{width:clamp(150px,17vw,200px);min-width:150px}.bbheat th.heat-year{position:static;max-width:none;overflow:visible;text-align:center;background:#17375d;color:#fff;border:1px solid #fff;box-sizing:border-box}.bbheat th.heat-period{padding:5px 0;text-align:center;font-size:10px}.bbheat tbody th:first-child{width:clamp(150px,17vw,200px);min-width:150px}.bbheat .bbmissing{background:#fff}@media(max-width:700px){.bbmultiples{grid-template-columns:1fr}}.bigheat-layout{display:block}.bigheat-layout>.bbside{display:none}.bigmap-scroll{max-width:100%;overflow-x:auto}.bigmap{border-collapse:collapse;table-layout:fixed;width:max(100%,1098px);font-size:12px;color:var(--ink)}.bigmap col.bigmap-label{width:240px}.bigmap col.bigmap-value{width:66px}.bigmap th,.bigmap td{box-sizing:border-box;border:1px solid #fff;padding:5px 6px;line-height:1.2}.bigmap thead th{background:#001391;color:#fff;text-align:center;font-weight:600;font-size:11px;white-space:normal}.bigmap .bigmap-section{background:#001391;color:#fff;text-align:left;font-weight:700}.bigmap .bigmap-label-cell{text-align:left;white-space:normal;overflow-wrap:anywhere}.bigmap td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.bigmap .bigmissing{background:#e6e8ec;color:#7d8aa0}.bigmap td.bigmap-week-start,.bigmap th.bigmap-week-start{border-left:3px solid white}.bigmap col.bigmap-gap{width:12px}.bigmap th.bigmap-spacer,.bigmap td.bigmap-spacer{background:#fff!important;border:0;padding:0}</style></head><body>
+<style>.bbheat-scroll{overflow:auto;max-width:100%}.bbheat{border-collapse:separate;border-spacing:2px;font-size:11px}.bbheat th{white-space:nowrap;padding:5px;text-align:left}.bbheat th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;max-width:200px;overflow:hidden;text-overflow:ellipsis}.bbheat td{min-width:0;height:28px;border-right:1px solid #fff;box-sizing:border-box}.bbheat{font-size:11px;border-spacing:.5px}.bbheat thead tr:nth-child(2) th:first-child{position:static;max-width:none;overflow:visible}.bbheat thead th.heat-period{font-size:8px}.bbheat td.heat-year-start{border-left:1.5px solid var(--surface)}.bbheat th.heat-series{width:clamp(150px,17vw,200px);min-width:150px}.bbheat th.heat-year{position:static;max-width:none;overflow:visible;text-align:center;background:#17375d;color:#fff;border:1px solid #fff;box-sizing:border-box}.bbheat th.heat-period{padding:5px 0;text-align:center;font-size:10px}.bbheat tbody th:first-child{width:clamp(150px,17vw,200px);min-width:150px}.bbheat .bbmissing{background:#fff}.bigheat-layout{display:block}.bigheat-layout>.bbside{display:none}.bigmap-scroll{max-width:100%;overflow-x:auto}.bigmap{border-collapse:collapse;table-layout:fixed;width:max(100%,1098px);font-size:12px;color:var(--ink)}.bigmap col.bigmap-label{width:240px}.bigmap col.bigmap-value{width:66px}.bigmap th,.bigmap td{box-sizing:border-box;border:1px solid #fff;padding:5px 6px;line-height:1.2}.bigmap thead th{background:#001391;color:#fff;text-align:center;font-weight:600;font-size:11px;white-space:normal}.bigmap .bigmap-section{background:#001391;color:#fff;text-align:left;font-weight:700}.bigmap .bigmap-label-cell{text-align:left;white-space:normal;overflow-wrap:anywhere}.bigmap td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.bigmap .bigmissing{background:#e6e8ec;color:#7d8aa0}.bigmap td.bigmap-week-start,.bigmap th.bigmap-week-start{border-left:3px solid white}.bigmap col.bigmap-gap{width:12px}.bigmap th.bigmap-spacer,.bigmap td.bigmap-spacer{background:#fff!important;border:0;padding:0}</style></head><body>
 
 <header class="mast"><div class="wrap">
   <div>
@@ -728,8 +638,7 @@ function timeTicks(t0,t1,w){ const yrs=(t1-t0)/3.156e10; const out=[]; const max
   return out; }
 
 function formatBigPercent(v){return (v>0?'+':'')+fmtN(v*100,1)+'%';}
-function chartReading(id,value,percentScale){
-  const series=S()[id];
+function chartReading(series,value,percentScale){
   if(percentScale) return {value:formatBigPercent(value),unit:''};
   return {value:fmtN(value,decimals(series)),unit:L10(unitLabel(series.unit||''))};
 }
@@ -782,7 +691,7 @@ function chartReadings(host,series,percentScale){
     series.forEach((s,index)=>{
       const [value,time]=cells[index];
       const point=date?points[index]:s.data.at(-1);
-      const reading=point?chartReading(s.id,point[1],percentScale):{value:'–'};
+      const reading=point?chartReading(S()[s.id],point[1],percentScale):{value:'–'};
       value.innerHTML=chartReadingMarkup(reading);
       time.hidden=!point;
       if(point){
@@ -796,11 +705,12 @@ function chartReadings(host,series,percentScale){
   return {plot:host.querySelector('.chart-plot'),update};
 }
 function drawChart(host, cfg){
-  const start=cfg.start??cutoff(), end=upperCutoff();
-  const all = [...(cfg.bars||[]), ...(cfg.lines||[]), ...(cfg.rlines||[]).map(s=>({...s,right:true}))].map(s=>({...s,data:(S()[s.id]?.data||[]).filter(([day,value])=>Number.isFinite(value)&&ts(day)>=start&&ts(day)<=end)}));
+  const catalog=cfg.catalog??S();
+  const start=cfg.start??cutoff(), end=cfg.end??upperCutoff();
+  const all = [...(cfg.bars||[]), ...(cfg.lines||[]), ...(cfg.rlines||[]).map(s=>({...s,right:true}))].map(s=>({...s,data:(catalog[s.id]?.data||[]).filter(([day,value])=>Number.isFinite(value)&&ts(day)>=start&&ts(day)<=end)}));
   if(cfg.seriesOrder) all.sort((a,b)=>cfg.seriesOrder.indexOf(a.id)-cfg.seriesOrder.indexOf(b.id));
-  if(!cfg.featured&&!cfg.hideSourceDetails) bindChartSources(host,all.map(({id})=>S()[id]));
-  if(cfg.csv!==false&&all.length) bindSeriesCsv(host,cfg.csvName||all[0].id,all.map(({id,data})=>({...S()[id],data})));
+  if(!cfg.featured&&!cfg.hideSourceDetails) bindChartSources(host,all.map(({id})=>catalog[id]));
+  if(cfg.csv!==false&&all.length) bindSeriesCsv(host,cfg.csvName||all[0].id,all.map(({id,data})=>({...catalog[id],data})));
   const pts = all.flatMap(s=>s.data);
   if(!pts.length){ host.innerHTML='<p class="note">Sin datos en este periodo.</p>'; return; }
   let t0=Math.min(...pts.map(o=>ts(o[0]))), t1=Math.max(...pts.map(o=>ts(o[0])));
@@ -878,7 +788,7 @@ function drawChart(host, cfg){
   if(cfg.featured) g+=`<line class="chart-end-guide" x1="${x(last)}" x2="${x(last)}" y1="${padT}" y2="${H-padB}" stroke="${rule}" stroke-dasharray="4 4"/>`;
   // lines
   [...lines,...rlines].forEach(s=>{ if(!s.data.length) return; let dpath=''; let prev=null; const y=yOf(s);
-    s.data.forEach(o=>{ const X=x(ts(o[0])),Y=y(o[1]); const gap = prev && (ts(o[0])-ts(prev[0])) > ({M:40,Q:100,D:20}[S()[s.id].freq]||40)*864e5; dpath += (dpath&&!gap?'L':'M')+X.toFixed(1)+','+Y.toFixed(1); prev=o; });
+    s.data.forEach(o=>{ const X=x(ts(o[0])),Y=y(o[1]); const gap = prev && (ts(o[0])-ts(prev[0])) > ({M:40,Q:100,D:20}[catalog[s.id].freq]||40)*864e5; dpath += (dpath&&!gap?'L':'M')+X.toFixed(1)+','+Y.toFixed(1); prev=o; });
     g+=`<path data-axis="${s.right?'right':'left'}" d="${dpath}" fill="none" stroke="${css(s.color)}" stroke-width="${cfg.featured?2.2:1.9}" stroke-linejoin="round" stroke-linecap="round" ${s.right?'stroke-dasharray="6 3"':''}/>`;
     const L=s.data.at(-1); g+=`<circle cx="${x(ts(L[0]))}" cy="${y(L[1])}" r="3.5" fill="${css(s.color)}" stroke="${surf}" stroke-width="1.5"/>`; });
   g+=`<line id="xh" x1="0" x2="0" y1="${padT}" y2="${H-padB}" stroke="${css('--faint')}" stroke-dasharray="3 3" visibility="hidden"/><g id="dots"></g>`;
@@ -888,7 +798,7 @@ function drawChart(host, cfg){
   const svg=plot.querySelector('svg'), tip=plot.querySelector('.tip'), xh=svg.querySelector('#xh'), dots=svg.querySelector('#dots');
   const dates=[...new Set(all.flatMap(s=>s.data.map(o=>o[0])))].sort(), dts=dates.map(ts);
   const observations=all.map(s=>new Map(s.data.map(o=>[o[0],o])));
-  const frequencies=new Set(all.filter(s=>s.data.length).map(s=>S()[s.id].freq));
+  const frequencies=new Set(all.filter(s=>s.data.length).map(s=>catalog[s.id].freq));
   const fr=frequencies.size===1?[...frequencies][0]:'D';
   let active=-1;
   const showDate=index=>{
@@ -897,16 +807,16 @@ function drawChart(host, cfg){
     const d=dates[index], X=x(dts[index]);
     xh.setAttribute('x1',X); xh.setAttribute('x2',X); xh.setAttribute('visibility','visible');
     let rows='', dh='';
-    const points=all.map((s,i)=>observations[i].get(d)||(!readings&&S()[s.id].freq!==S()[all[0].id].freq?lastBefore(s.data,d):null));
+    const points=all.map((s,i)=>observations[i].get(d)||(!readings&&catalog[s.id].freq!==catalog[all[0].id].freq?lastBefore(s.data,d):null));
     all.forEach((s,i)=>{ const o=points[i]; if(!o) return;
       if(!readings){
-        const reading=chartReading(s.id,o[1],cfg.percentScale);
+        const reading=chartReading(catalog[s.id],o[1],cfg.percentScale);
         rows+=`<div><span><i style="background:${css(s.color)}"></i>${esc(s.short||s.name)}</span><span>${esc(reading.value+(reading.unit?' '+reading.unit:''))}${o[2]?' (avance)':''}</span></div>`;
       }
       if(lines.includes(s)||rlines.includes(s)) dh+=`<circle cx="${x(ts(o[0]))}" cy="${yOf(s)(o[1])}" r="4" fill="${css(s.color)}" stroke="${surf}" stroke-width="2"/>`; });
     dots.innerHTML=dh;
     if(readings){readings.update(d,fr,points);return;}
-    tip.innerHTML=`<b>${fmtDate(d,S()[all[0].id].freq)}</b>${rows}`; tr(tip); tip.hidden=false;
+    tip.innerHTML=`<b>${fmtDate(d,catalog[all[0].id].freq)}</b>${rows}`; tr(tip); tip.hidden=false;
     const r=svg.getBoundingClientRect();
     const hw=plot.clientWidth, tw=tip.offsetWidth; let left=X*r.width/W+12; if(left+tw>hw) left=X*r.width/W-tw-12; tip.style.left=Math.max(0,left)+'px'; tip.style.top='8px'; };
   const hide=()=>{ tip.hidden=true; xh.setAttribute('visibility','hidden'); dots.innerHTML=''; readings?.update(); active=-1; };
@@ -935,6 +845,16 @@ function drawChart(host, cfg){
       showDate(Math.max(0,Math.min(dates.length-1,current+step)));
     });
   }
+}
+// The euro area page supplies its own data and uses the same gallery renderer.
+function drawEurozoneSeries(host,id,series,language,range){
+  LANG=language;
+  const {last,today}=coverageOf([series]);
+  drawChart(host,{
+    catalog:{[id]:series},lines:[{id,name:series.label,color:'--s1'}],
+    aria:host.closest('figure').querySelector('h3').textContent,height:200,
+    start:last?cutoff(ts(last),range):0,end:ts(today),hideSourceDetails:true
+  });
 }
 function lastBefore(data,d){ let r=null; for(const o of data){ if(o[0]<=d) r=o; else break; } return r; }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -1162,7 +1082,7 @@ function viewPrevisiones(){
     tracking.push([L10(o.label),L10(o.unit),o.forecast,obs,gap,per,L10(F.source),F.link,...csvSourceFields(s)]);
     return `<tr><td>${esc(o.label)}<span class="u">${esc(o.unit)}</span></td><td class="f">${f1(o.forecast)}</td><td><b>${f1(obs)}</b></td><td>${(gap>0?'+':'')+f1(gap)}</td><td class="src" style="white-space:normal">${esc(per)} · ${esc(o.how)}</td></tr>`; }).join('');
   panel.innerHTML=`<div class="sechead"><div><p class="kicker">${esc(F.source)}</p><h2>Previsiones BBVA Research</h2></div></div>
-   <div class="bigbars"><figure class="fig" style="margin:0"><div><h3>${chartCountryPrefix()}Crecimiento del PIB</h3><div class="sub">Variación anual, % · (p): previsión</div></div>
+   <div class="bigbars editorial-gallery"><figure class="fig editorial-card"><div><h3>${chartCountryPrefix()}Crecimiento del PIB</h3><div class="sub">Variación anual, % · (p): previsión</div></div>
      <div class="bb">${gdp.map((v,i)=>`<div class="col"><span class="v" style="color:var(${col[i]})">${f1(v)}%</span><div class="bar" style="height:${(v/mx*78).toFixed(1)}%;background:var(${col[i]})"></div></div>`).join('')}</div>
      <div class="bb-x">${yrs.map(y=>`<div>${y}${rev(y)}</div>`).join('')}</div>
      <figcaption class="src">Fuente: BBVA Research a partir de INE</figcaption></figure>
@@ -1224,7 +1144,7 @@ function ovCard(id,i,attr,extra){ const s=S()[id]; if(!s) return '';
   const baseSub=gdp?'Variación trimestral (barras) e interanual (línea), % · CVEC':extra?autoSub(s)+' · '+(isEN()?'headline and core':'general y subyacente'):autoSub(s);
   const {title,sub}=gdp?{title:'PIB',sub:baseSub}:cardTitle(s.label,baseSub);
   const lg=gdp?legendHTML([{name:'PIB t/t',color:'--qbar'},{name:'PIB a/a',color:'--s1'}],[{name:'PIB t/t',color:'--qbar'}]):extra?legendHTML([{name:s.label,color:'--s1'},{name:S()[extra].label,color:'--s2'}]):legendHTML([{name:s.label,color:'--s1'}],useBars(id,s)?[{name:s.label,color:'--s1'}]:[],true);
-  return `<figure class="fig gcard editorial-card" style="margin:0"><div><h3 title="${esc(title)}">${chartCountryPrefix()}${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
+  return `<figure class="fig gcard editorial-card"><div><h3 title="${esc(title)}">${chartCountryPrefix()}${esc(title)}</h3><div class="sub" title="${esc(sub)}">${esc(sub)}</div></div>
     ${lg}
     <div class="chart" ${attr}="${i}"></div>
     <figcaption class="src">Fuente: ${srcLine([id].concat(gdp?['pib_qoq']:extra?[extra]:[]))}</figcaption></figure>`; }
@@ -1238,7 +1158,7 @@ function viewResumen(){
   useRangeCoverage(GALLERY.flatMap(([id,,,extra])=>[S()[id],S()[extra]]));
   const summary=summaryTable();
   panel.innerHTML=`<div class="sechead"><div><p class="kicker">Datos a ${esc(DATA.meta.refreshed.slice(0,10))}</p><h2>Resumen</h2></div>${rangeCtl()}</div>
-   <div class="grid3 editorial-gallery">${GALLERY.map(([id,pol,tab,extra],i)=>ovCard(id,i,'data-g',isGDP(id)?null:extra)).join('')}</div>
+   <div class="editorial-gallery">${GALLERY.map(([id,pol,tab,extra],i)=>ovCard(id,i,'data-g',isGDP(id)?null:extra)).join('')}</div>
    <div style="margin-top:28px">${tblBlock('Cuadro de indicadores','Últimos 3 años, 4 trimestres y 3 meses · anual y trimestral: media del periodo o crecimiento de la media, según el indicador',summary.html,SRC_ALL)}</div>`;
   bindFigureCsv(panel.querySelector('.tblfig'),()=>downloadCsv('cuadro-de-indicadores',summary.csv));
   bindRange();
@@ -1248,7 +1168,7 @@ function viewResumen(){
 function viewTurkeyOverview(){
   const ids=[...turkeyCashIds(),...turkeyBankIds()].filter(id=>S()[id]);
   useRangeCoverage(ids.map(id=>S()[id]));
-  panel.innerHTML=`<div class="sechead"><h2>Resumen</h2>${rangeCtl()}</div><div class="grid3 editorial-gallery">${ids.map((id,i)=>ovCard(id,i,'data-g')).join('')}</div>`;
+  panel.innerHTML=`<div class="sechead"><h2>Resumen</h2>${rangeCtl()}</div><div class="editorial-gallery">${ids.map((id,i)=>ovCard(id,i,'data-g')).join('')}</div>`;
   bindRange();
   const draw=()=>ids.forEach((id,i)=>ovDraw(panel.querySelector(`.chart[data-g="${i}"]`),id));
   draw(); observe(draw);
@@ -1290,8 +1210,8 @@ function viewBlock(key){
       ${esc(branch.path.length?branch.path.map(L10).join(' · '):L10(group.label))} (${branch.items.length})</option>`).join('')}</select></div>`:'';
   const figures=themeFigures(key,active.items);
   const start=cutoff();
-  panel.innerHTML=heading+selector+`<div class="grid editorial-gallery">${figures.map((f,i)=>`
-    <figure class="fig editorial-card${f.wide?' wide':''}" style="margin:0"><div><h3 title="${esc(f.t)}">${chartCountryPrefix()}${esc(f.t)}</h3><div class="sub" title="${esc(f.sub)}">${esc(f.sub)}</div></div>
+  panel.innerHTML=heading+selector+`<div class="editorial-gallery">${figures.map((f,i)=>`
+    <figure class="fig editorial-card${f.wide?' wide':''}"><div><h3 title="${esc(f.t)}">${chartCountryPrefix()}${esc(f.t)}</h3><div class="sub" title="${esc(f.sub)}">${esc(f.sub)}</div></div>
     <div class="lg" data-i="${i}"></div><div class="chart" data-i="${i}"></div>
     <figcaption class="src">Fuente: ${srcLine(figureIds(f))}</figcaption></figure>`).join('')}</div>`;
   bindRange();
@@ -1303,7 +1223,7 @@ function viewBlock(key){
   const draw=()=>figures.forEach((f,i)=>{ const host=panel.querySelector(`.chart[data-i="${i}"]`), lg=panel.querySelector(`.lg[data-i="${i}"]`); if(!host) return;
     if(f.overlay){ const it=drawYearOverlay(host,f.overlay,start); lg.innerHTML=legendHTML(it,undefined,true); return; }
     const items=[...(f.bars||[]),...(f.lines||[])]; lg.innerHTML=legendHTML(items,f.bars||[],true);
-    drawChart(host,{...f,aria:f.t,start,hideSourceDetails:true}); });
+    drawChart(host,{height:200,...f,aria:f.t,start,hideSourceDetails:true}); });
   draw(); observe(draw);
 }
 let ro=null, roT=null;
@@ -2368,9 +2288,9 @@ function drawBoard(plots,start){
     const bands=bb.mode==='bands';
     const frequency=isEN()?{D:'daily',W:'weekly',M:'monthly',Q:'quarterly'}:{D:'diaria',W:'semanal',M:'mensual',Q:'trimestral'};
     lg.innerHTML='';
-    h.innerHTML=(bands?`<p class="note band-note">${isEN()?'Mean of the period on screen with bands of ±1 and ±2 standard deviations. They describe how far each series has moved from its average; they are not forecast intervals.':'Media del periodo en pantalla con bandas de ±1 y ±2 desviaciones típicas. Describen cuánto se ha alejado cada serie de su media; no son intervalos de previsión.'}</p>`:'')+'<div class="bbmultiples">'+lines.map((line,i)=>{
+    h.innerHTML=(bands?`<p class="note band-note">${isEN()?'Mean of the period on screen with bands of ±1 and ±2 standard deviations. They describe how far each series has moved from its average; they are not forecast intervals.':'Media del periodo en pantalla con bandas de ±1 y ±2 desviaciones típicas. Describen cuánto se ha alejado cada serie de su media; no son intervalos de previsión.'}</p>`:'')+'<div class="bbmultiples editorial-gallery">'+lines.map((line,i)=>{
       const s=S()[line.id];
-      return `<figure class="fig bbmini" style="margin:0"><div><h3>${chartCountryPrefix()}${esc(boardSeriesName(line.id))}</h3><div class="sub">${esc(unitLabel(s.unit))} · ${esc(frequency[s.freq]||s.freq)}</div></div><div class="bbmini-chart" data-mini="${i}"></div>${bands?`<div class="band-key" data-band-key="${i}"></div>`:''}<figcaption class="src">Fuente: ${srcLine([line.id])}</figcaption></figure>`;
+      return `<figure class="fig editorial-card bbmini"><div><h3>${chartCountryPrefix()}${esc(boardSeriesName(line.id))}</h3><div class="sub">${esc(unitLabel(s.unit))} · ${esc(frequency[s.freq]||s.freq)}</div></div><div class="bbmini-chart" data-mini="${i}"></div>${bands?`<div class="band-key" data-band-key="${i}"></div>`:''}<figcaption class="src">Fuente: ${srcLine([line.id])}</figcaption></figure>`;
     }).join('')+'</div>';
     lines.forEach((line,i)=>{
       const mini=h.querySelector(`[data-mini="${i}"]`);

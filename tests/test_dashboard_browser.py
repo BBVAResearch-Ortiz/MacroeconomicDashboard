@@ -499,9 +499,11 @@ class DashboardBrowserTests(unittest.TestCase):
             ('usa', 'actividad'),
         ):
             with self.subTest(country=country, tab=tab):
-                page = self.start_page()
+                page = self.start_page(viewport={'width': 1180, 'height': 900})
                 page.goto(f'{ORIGIN}/{country}.html?lang=es#{tab}')
                 expect(page.locator('#panel .chart svg').first).to_be_visible()
+                gallery = page.locator('#panel .editorial-gallery').first
+                self.assertEqual(gallery.evaluate('(grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length'), 3)
                 card = page.locator('#panel figure.editorial-card').first
                 expect(card.locator('.gread')).to_have_count(0)
                 expect(card.locator('.legend')).to_be_visible()
@@ -511,6 +513,39 @@ class DashboardBrowserTests(unittest.TestCase):
                 expect(title).to_have_css('white-space', 'nowrap')
                 self.assertEqual(title.get_attribute('title'), title.text_content())
                 self.assertEqual(card.locator('.sub').evaluate('s => getComputedStyle(s, "::before").content + getComputedStyle(s, "::after").content'), '"("")"')
+
+    def test_eurozone_gallery_uses_the_shared_card_layout(self):
+        page = self.start_page(viewport={'width': 1180, 'height': 900})
+        page.goto(f'{ORIGIN}/eurozona.html?lang=en')
+        gallery = page.locator('#eurostat-pilot-grid')
+        cards = gallery.locator('figure.editorial-card')
+        expect(cards.locator('.chart svg path[data-axis=left]')).to_have_count(3)
+        expect(cards.first.locator('h3')).to_have_css('white-space', 'nowrap')
+        expect(cards.first.locator('figcaption a')).to_be_visible()
+
+        for width, columns in ((1180, 3), (800, 2), (390, 1)):
+            with self.subTest(width=width):
+                page.set_viewport_size({'width': width, 'height': 900})
+                boxes = [card.bounding_box() for card in cards.all()]
+                self.assertEqual(len({round(box['x']) for box in boxes}), columns)
+                self.assertEqual(sum(abs(box['y'] - boxes[0]['y']) < 1 for box in boxes), columns)
+
+        expect(page.locator('#eurozone-chart-range [data-range="4a"]')).to_have_attribute('aria-pressed', 'true')
+        page.locator('#eurozone-chart-range [data-range="6m"]').click()
+        expect(page.locator('#eurozone-chart-range [data-range="6m"]')).to_have_attribute('aria-pressed', 'true')
+        cards.first.locator('.chart svg #hit').hover()
+        expect(cards.first.locator('.chart .tip')).to_be_visible()
+        with page.expect_download() as download:
+            cards.first.get_by_role('button', name='Download CSV').click()
+        with download.value.path().open(encoding='utf-8-sig', newline='') as exported:
+            rows = list(csv.DictReader(exported))
+        self.assertTrue(rows)
+        self.assertIn('ec.europa.eu/eurostat', rows[0]['Source URL'])
+
+        page.locator('#euro-country-nav [data-country=france]').click()
+        expect(cards).to_have_count(1)
+        expect(cards.first.locator('figcaption a')).to_contain_text('INSEE')
+        expect(cards.first.locator('.chart svg')).to_be_visible()
 
     def test_ipi_csv_keeps_the_source_for_the_selected_series(self):
         page = self.start_page()
@@ -830,14 +865,14 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(detail.locator('#dsge-stamp')).to_contain_text('18 de septiembre de 2026')
         expect(detail).to_contain_text('aquí no se ejecuta el modelo')
         expect(detail.locator('#dsge-source')).to_have_attribute('href', published['source_url'])
-        # A 2 x 3 gallery that opens with the two forecast-comparison charts.
+        # A three-column gallery that opens with the two forecast-comparison charts.
         cards = detail.locator('#dsge-gallery > .card')
         expect(cards).to_have_count(6)
         self.assertEqual([cards.nth(i).get_attribute('data-dsge-chart') for i in range(6)],
                          ['rev-gdp', 'rev-core_pce', 'gdp', 'core_pce', 'rstar', 'effect'])
         boxes = [cards.nth(i).bounding_box() for i in range(6)]
-        self.assertEqual(len({round(box['y']) for box in boxes}), 3)
-        self.assertEqual(len({round(box['x']) for box in boxes}), 2)
+        self.assertEqual(len({round(box['y']) for box in boxes}), 2)
+        self.assertEqual(len({round(box['x']) for box in boxes}), 3)
         # The shock simulator sits to the right of the first box, on the same row.
         summary = detail.locator('.dsge-top > .gdp-detail').bounding_box()
         simulator_box = detail.locator('#dsge-sim').bounding_box()
@@ -1009,11 +1044,11 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(detail.locator('#cpinow-source')).to_have_attribute('href', published['source_url'])
         cards = detail.locator('#cpinow-gallery > article')
         expect(cards).to_have_count(4)
-        # Two-column gallery, never a full-width chart.
-        first, second, third = (cards.nth(i).bounding_box() for i in range(3))
+        first, second, third, fourth = (card.bounding_box() for card in cards.all())
         self.assertAlmostEqual(first['y'], second['y'], delta=1)
-        self.assertGreater(third['y'], first['y'])
-        self.assertLess(first['width'], 620)
+        self.assertAlmostEqual(first['y'], third['y'], delta=1)
+        self.assertGreater(fourth['y'], first['y'])
+        self.assertAlmostEqual(fourth['width'], first['width'], delta=1)
         expect(cards.nth(0).locator('[data-cpinow-line]')).to_have_count(4)
         # Hovering the last day shows the published nowcast for that day.
         hit = cards.nth(0).locator('[data-cpinow-hit]')
