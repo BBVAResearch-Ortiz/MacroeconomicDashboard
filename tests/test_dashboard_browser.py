@@ -463,9 +463,9 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assert_blackboard(page, 'en')
         title = page.locator('h3.board-chart-title')
         cases = [
-            (['IPI_GEN_RAW', 'IPI_GEN_CVEC_INE'], re.compile(r'^Spain: IPI.*general index$', re.I)),
-            (['IPI_GEN_RAW', 'IPI_ENE_RAW'], re.compile(r'^Spain: IPI.*general index & IPI.*energy$', re.I)),
-            (['IPI_GEN_RAW', 'BC_EXP_CAPITAL_BRUTO'], 'Spain: Activity & External'),
+            (['IPI_GEN_RAW', 'IPI_GEN_CVEC_INE'], re.compile(r'^Spain · IPI.*general index$', re.I)),
+            (['IPI_GEN_RAW', 'IPI_ENE_RAW'], re.compile(r'^Spain · IPI.*general index & IPI.*energy$', re.I)),
+            (['IPI_GEN_RAW', 'BC_EXP_CAPITAL_BRUTO'], 'Spain · Activity & External'),
         ]
         for picks, expected in cases:
             with self.subTest(picks=picks):
@@ -491,6 +491,12 @@ class DashboardBrowserTests(unittest.TestCase):
                 && node.title === node.textContent;
         })'''))
 
+    def test_spain_unemployment_uses_the_compact_heading(self):
+        page = self.start_page()
+        page.goto(f'{ORIGIN}/espana.html?lang=en')
+        card = page.locator('.editorial-card').filter(has=page.get_by_role('heading', name='Spain · Unemployment rate (LFS)', exact=True))
+        expect(card.locator('.sub')).to_have_text('% · quarterly')
+
     def test_chart_galleries_use_the_editorial_card_design(self):
         for country, tab in (
             ('espana', 'actividad'),
@@ -512,7 +518,8 @@ class DashboardBrowserTests(unittest.TestCase):
                 title = card.locator('h3')
                 expect(title).to_have_css('white-space', 'nowrap')
                 self.assertEqual(title.get_attribute('title'), title.text_content())
-                self.assertEqual(card.locator('.sub').evaluate('s => getComputedStyle(s, "::before").content + getComputedStyle(s, "::after").content'), '"("")"')
+                expect(card.locator('.sub')).to_have_text(re.compile(r'^.+ · [^·]+$'))
+                self.assertEqual(card.locator('.sub').evaluate('s => getComputedStyle(s, "::before").content'), 'none')
 
     def test_eurozone_gallery_uses_the_shared_card_layout(self):
         page = self.start_page(viewport={'width': 1180, 'height': 900})
@@ -521,6 +528,8 @@ class DashboardBrowserTests(unittest.TestCase):
         cards = gallery.locator('figure.editorial-card')
         expect(cards.locator('.chart svg path[data-axis=left]')).to_have_count(3)
         expect(cards.first.locator('h3')).to_have_css('white-space', 'nowrap')
+        expect(cards.locator('h3')).to_have_text(['Eurozone · Real GDP', 'Eurozone · Headline HICP', 'Eurozone · Unemployment rate'])
+        expect(cards.locator('.sub')).to_have_text(['% q/q · quarterly', '% y/y · monthly', '% · monthly'])
         expect(cards.first.locator('figcaption a')).to_be_visible()
 
         for width, columns in ((1180, 3), (800, 2), (390, 1)):
@@ -544,6 +553,8 @@ class DashboardBrowserTests(unittest.TestCase):
 
         page.locator('#euro-country-nav [data-country=france]').click()
         expect(cards).to_have_count(1)
+        expect(cards.first.locator('h3')).to_have_text('France · Headline HICP')
+        expect(cards.first.locator('.sub')).to_have_text('% y/y · monthly')
         expect(cards.first.locator('figcaption a')).to_contain_text('INSEE')
         expect(cards.first.locator('.chart svg')).to_be_visible()
 
@@ -712,11 +723,10 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertLess(title.bounding_box()['height'], 2 * title.evaluate('t => parseFloat(getComputedStyle(t).fontSize)'))
         self.assertEqual(title.get_attribute('title'), title.text_content())
         # Titles start with the country, omit the source and join series with an ampersand.
-        self.assertRegex(title.text_content(), r'^USA: ')
+        self.assertRegex(title.text_content(), r'^USA · ')
         self.assertNotRegex(title.text_content(), r'\(|/|BEA|FED|BLS')
         self.assertIn(' & ', title.text_content())
-        # The subtitle is shown in parentheses.
-        self.assertEqual(figure.locator('.sub').evaluate('s => getComputedStyle(s, "::before").content + getComputedStyle(s, "::after").content'), '"(" ")"'.replace(' ', ''))
+        expect(figure.locator('.sub')).to_have_text(re.compile(r'^.+ · [^·]+$'))
         # Rule 2: inside the card only title, subtitle and the period tiles precede the chart.
         tiles = figure.locator('.period-controls').bounding_box()
         chart = page.locator('#bbchart').bounding_box()
@@ -778,12 +788,12 @@ class DashboardBrowserTests(unittest.TestCase):
         page.locator('[data-bbm=dual]').click()
         expect(page.locator('#bbchart [data-axis-tick=right]').first).to_be_visible()
         expect(page.locator('#bbchart [data-axis-label]')).to_have_count(0)
-        self.assertEqual(figure.locator('.sub').text_content(), 'Chained 2017 USD · Billions of USD · Index 2017=100')
+        self.assertEqual(figure.locator('.sub').text_content(), 'Chained 2017 USD / Billions of USD / Index 2017=100 · trimestral / mensual')
         expect(page.locator('#bbchart .chart-reading-label').first).to_contain_text('(eje izq.)')
         expect(page.locator('[data-bbax]')).to_have_count(0)
         page.locator('.bbsel .row').nth(2).locator('[data-bb-move="-1"]').click()
-        self.assertEqual(figure.locator('.sub').text_content(), 'Chained 2017 USD · Index 2017=100 · Billions of USD')
-        self.assertRegex(figure.locator('h3').text_content(), r'^USA: Real GDP, Industrial Production Index & Personal Consumption Expenditures$')
+        self.assertEqual(figure.locator('.sub').text_content(), 'Chained 2017 USD / Index 2017=100 / Billions of USD · trimestral / mensual')
+        self.assertRegex(figure.locator('h3').text_content(), r'^USA · Real GDP, Industrial Production Index & Personal Consumption Expenditures$')
         page.locator('.bbsel .row').nth(1).locator('[data-bb-move="1"]').click()
         # The scatterplot keeps the menus in the left panel too.
         page.locator('[data-bbm=scatter]').click()
@@ -1156,7 +1166,7 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assert_blackboard(page, 'es')
         page.locator('.bbside [data-bbrm]').nth(2).click()
         title = page.locator('figure.bbfig h3')
-        expected = 'USA: Real GDP & Personal Consumption Expenditures'
+        expected = 'USA · Real GDP & Personal Consumption Expenditures'
         for mode in ('lines', 'dual', 'bars', 'stack', 'scatter'):
             page.locator(f'[data-bbm={mode}]').click()
             for transformation in ('original', 'yoy', 'b100'):

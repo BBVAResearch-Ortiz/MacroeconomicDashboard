@@ -11,6 +11,14 @@
   const rangeControl = document.getElementById('eurozone-chart-range');
   const chartEngineFrame = document.getElementById('chart-engine-frame');
   const countryNames = { eurozone: ['Eurozona', 'Eurozone'], france: ['Francia', 'France'], netherlands: ['Países Bajos', 'Netherlands'], italy: ['Italia', 'Italy'], germany: ['Alemania', 'Germany'] };
+  const chartMetadata = {
+    eurostat_gdp_qoq: { es: 'PIB real', en: 'Real GDP', unit: '% t/t' },
+    eurostat_hicp_yoy: { es: 'IPCA general', en: 'Headline HICP', unit: '% a/a' },
+    eurostat_unemployment: { es: 'Tasa de paro', en: 'Unemployment rate' },
+    france_hicp_yoy: { es: 'IPCA general', en: 'Headline HICP', unit: '% a/a' },
+    netherlands_hicp_yoy: { es: 'IPCA general', en: 'Headline HICP', unit: '% a/a' },
+  };
+  const frequencies = { Diaria: 'D', Semanal: 'W', Mensual: 'M', Trimestral: 'Q', Anual: 'A' };
   const snapshots = {};
   let selectedRange = '4a';
   const lang = () => document.documentElement.lang === 'en' ? 'en' : 'es';
@@ -79,15 +87,21 @@
       const title = series.translations?.[language]?.titulo_serie || series.titulo_serie || id;
       const note = series.translations?.[language]?.subtitulo_descripcion || series.subtitulo_descripcion || '';
       const source = /^https:\/\//i.test(series.source_url || '') ? series.source_url : '#';
-      const fullTitle = `${countryName} · ${title}`;
+      const freq = frequencies[series.frecuencia] || series.frecuencia;
+      const metadata = chartMetadata[id];
+      const chartTitle = metadata?.[language] || title;
+      const heading = DashboardChartHeadings.render({
+        country: countryName, title: chartTitle, language, detail: note,
+        series: [{ unit: metadata?.unit || series.unidad, freq }],
+      });
       const card = document.createElement('figure');
       card.className = 'fig editorial-card';
-      card.innerHTML = `<div><h3 title="${escapeHtml(fullTitle)}"><span class="chart-country">${escapeHtml(countryName)} · </span>${escapeHtml(title)}</h3><div class="sub" title="${escapeHtml(note)}">${escapeHtml(note)}</div></div><div class="legend"><span><i style="background:var(--s1)"></i>${escapeHtml(title)}</span></div><div class="chart"></div><figcaption class="src">${language === 'en' ? 'Source: ' : 'Fuente: '}<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">${escapeHtml(series.fuente || sourceName)}</a></figcaption>`;
+      card.innerHTML = `${heading}<div class="legend"><span><i style="background:var(--s1)"></i>${escapeHtml(chartTitle)}</span></div><div class="chart"></div><figcaption class="src">${language === 'en' ? 'Source: ' : 'Fuente: '}<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">${escapeHtml(series.fuente || sourceName)}</a></figcaption>`;
       grid.append(card);
       engine.drawEurozoneSeries(card.querySelector('.chart'), id, {
         data: (series.observaciones || []).filter(row => Array.isArray(row) && Number.isFinite(row[1])),
         label: title,
-        freq: series.frecuencia === 'Trimestral' ? 'Q' : 'M',
+        freq,
         unit: series.unidad,
         transform: series.transformacion_y_calculo,
         source: series.fuente || sourceName,

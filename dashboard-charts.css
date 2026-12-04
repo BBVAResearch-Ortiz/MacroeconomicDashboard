@@ -79,11 +79,10 @@ a.source-publisher{text-decoration:underline;text-underline-offset:2px}
 .tip div{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
 .tip i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
 
-/* Editorial chart cards (overview and theme tabs): Lato one-line title, subtitle in parentheses, legend, compact attribution. */
-.editorial-card :is(h2,h3){margin:0;max-width:none;color:var(--chart-ink);text-transform:none;letter-spacing:normal;font:700 clamp(14px,1.3vw,17px)/1.22 Lato,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.editorial-card .sub{font-size:12px;color:var(--muted);white-space:normal;overflow:visible;text-overflow:clip}
+/* Chart cards use a one-line heading and a compact metric and frequency label. */
+.chart-heading :is(h2,h3),.editorial-card :is(h2,h3){margin:0;max-width:none;color:var(--chart-ink);text-transform:none;letter-spacing:normal;font:700 clamp(14px,1.3vw,17px)/1.22 Lato,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart-heading .sub,.editorial-card .sub{font-size:12px;color:var(--muted);white-space:normal;overflow:visible;text-overflow:clip}
 .editorial-card p.sub,.editorial-card p.src{margin:0}
-.editorial-card .sub:not(:empty)::before{content:"("}.editorial-card .sub:not(:empty)::after{content:")"}
 .editorial-card.fig .src{margin-top:0;padding-top:0}
 .editorial-card .figure-csv-footer{margin-top:0}
 .editorial-card.fig{gap:6px;padding-bottom:14px}
