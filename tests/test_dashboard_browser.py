@@ -524,10 +524,14 @@ class DashboardBrowserTests(unittest.TestCase):
 
     def test_eurozone_gallery_uses_the_shared_card_layout(self):
         page = self.start_page(viewport={'width': 1180, 'height': 900})
+        national_requests = []
+        page.on('request', lambda request: national_requests.append(request.url) if request.url.endswith('/eurozone-national.json') else None)
         page.goto(f'{ORIGIN}/eurozona.html?lang=en')
         gallery = page.locator('#eurostat-pilot-grid')
         cards = gallery.locator('figure.editorial-card')
         expect(cards.locator('.chart svg path[data-axis=left]')).to_have_count(3)
+        expect(page.locator('a[href*="eurozone-eurostat-pilot.json"], a[href*="eurozone-national.json"]')).to_have_count(0)
+        self.assertEqual(national_requests, [])
         expect(cards.first.locator('h3')).to_have_css('white-space', 'nowrap')
         expect(cards.locator('h3')).to_have_text(['Eurozone · Real GDP', 'Eurozone · Headline HICP', 'Eurozone · Unemployment rate'])
         expect(cards.locator('.sub')).to_have_text(['% q/q · quarterly', '% y/y · monthly', '% · monthly'])
@@ -543,8 +547,10 @@ class DashboardBrowserTests(unittest.TestCase):
                 self.assertEqual(sum(abs(box['y'] - boxes[0]['y']) < 1 for box in boxes), columns)
 
         expect(page.locator('#eurozone-chart-range [data-r="4a"]')).to_have_attribute('aria-pressed', 'true')
+        cards.first.evaluate("card => card.dataset.testPeriodCard = 'kept'")
         page.locator('#eurozone-chart-range [data-r="6m"]').click()
         expect(page.locator('#eurozone-chart-range [data-r="6m"]')).to_have_attribute('aria-pressed', 'true')
+        expect(cards.first).to_have_attribute('data-test-period-card', 'kept')
         cards.first.locator('.chart svg #hit').hover()
         expect(cards.first.locator('.chart .tip')).to_be_visible()
         with page.expect_download() as download:
@@ -560,6 +566,9 @@ class DashboardBrowserTests(unittest.TestCase):
         expect(cards.first.locator('.sub')).to_have_text('% y/y · monthly')
         expect(cards.first.locator('figcaption a')).to_contain_text('INSEE')
         expect(cards.first.locator('.chart svg')).to_be_visible()
+        page.locator('#euro-country-nav [data-country=netherlands]').click()
+        expect(cards.first.locator('figcaption a')).to_contain_text('CBS')
+        self.assertEqual(len(national_requests), 1)
 
     def test_eurozone_overview_uses_the_dashboard_date_controls(self):
         page = self.start_page(viewport={'width': 1180, 'height': 900})
