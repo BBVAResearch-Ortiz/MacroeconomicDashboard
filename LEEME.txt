@@ -1,0 +1,7 @@
+TARJETA INTERNATIONAL COMPARISON
+
+La portada contiene una última tarjeta beige International Comparison. La tarjeta abre una página de «En preparación», en español o inglés. Se incorporan los dos archivos necesarios: index.html y pais.html. La tarjeta puede apuntar más adelante a la aplicación definitiva.
+
+Estos archivos se basan en el ZIP MacroeconomicDashboard-main (5).zip facilitado el 16/12/2026. Si los archivos del repositorio han cambiado después, no los sustituyas directamente: habría que integrar este cambio sobre la versión actual para no perder modificaciones posteriores.
+
+Este paquete es una propuesta para revisar en el repositorio. La publicación mediante GitHub Pages está prohibida y no se debe activar ni desplegar desde este paquete.
